@@ -11,35 +11,40 @@ class AnimatedLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logoOpacity = Tween<double>(begin: 0, end: 1).animate(
+    // Logo Fade In
+    final logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: controller,
-        curve: const Interval(0.05, 0.28, curve: Curves.easeOut),
+        curve: const Interval(0.08, 0.32, curve: Curves.easeInOut),
       ),
     );
 
-    final logoScale = Tween<double>(begin: 0.8, end: 1).animate(
+    // Logo Scale
+    final logoScale = Tween<double>(begin: 0.90, end: 1.0).animate(
       CurvedAnimation(
         parent: controller,
-        curve: const Interval(0.05, 0.30, curve: Curves.easeOutCubic),
+        curve: const Interval(0.08, 0.32, curve: Curves.easeOutCubic),
       ),
     );
 
+    // Logo Slide Left
     final logoSlide =
         Tween<Offset>(begin: const Offset(0.85, 0), end: Offset.zero).animate(
           CurvedAnimation(
             parent: controller,
-            curve: const Interval(0.28, 0.48, curve: Curves.easeInOutCubic),
+            curve: const Interval(0.32, 0.48, curve: Curves.easeInOutCubic),
           ),
         );
 
-    final textOpacity = Tween<double>(begin: 0, end: 1).animate(
+    // Text Fade In
+    final textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: controller,
         curve: const Interval(0.40, 0.65, curve: Curves.easeOut),
       ),
     );
 
+    // Text Slide
     final textSlide =
         Tween<Offset>(begin: const Offset(-0.15, 0), end: Offset.zero).animate(
           CurvedAnimation(
@@ -48,7 +53,8 @@ class AnimatedLogo extends StatelessWidget {
           ),
         );
 
-    final exitOpacity = Tween<double>(begin: 1, end: 0).animate(
+    // Exit Fade Out
+    final exitOpacity = Tween<double>(begin: 1.0, end: 0.0).animate(
       CurvedAnimation(
         parent: controller,
         curve: const Interval(0.85, 1.0, curve: Curves.easeInOut),
