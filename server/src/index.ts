@@ -1,5 +1,6 @@
 import express from "express";
 import dotenv from "dotenv";
+import cors from "cors";
 
 import authRoutes from "./routes/auth/auth.route";
 import vehicleRoutes from "./routes/vehicles/vehicle.route";
@@ -26,6 +27,15 @@ const PORT = process.env.PORT || 5000;
 // ========================================
 // MIDDLEWARE
 // ========================================
+
+app.use(
+  cors({
+    origin: /^http:\/\/localhost(:\d+)?$/,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: ["Content-Disposition"],
+  }),
+);
 
 app.use(express.json());
 
