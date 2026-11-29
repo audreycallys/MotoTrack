@@ -12,8 +12,8 @@ const options: swaggerJsdoc.OAS3Options = {
     },
     servers: [
       {
-        url: "http://localhost:5000",
-        description: "Local development server",
+        url: "/",
+        description: "Current server (Local / Vercel)",
       },
     ],
     components: {
