@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
 import '../widgets/animated_logo.dart';
 import 'welcome_page.dart';
 
@@ -15,6 +16,8 @@ class SplashPage extends StatefulWidget {
 class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+
+  bool _hasStarted = false;
 
   @override
   void initState() {
@@ -30,10 +33,28 @@ class _SplashPageState extends State<SplashPage>
         _navigateToWelcome();
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (!_hasStarted) {
+      _hasStarted = true;
+      _startAnimation();
+    }
+  }
+
+  // Preload logo before starting animation
+  Future<void> _startAnimation() async {
+    await precacheImage(const AssetImage(AppConstants.logoWhite), context);
+
+    if (!mounted) return;
 
     _controller.forward();
   }
 
+  // Navigate to Welcome Page
   void _navigateToWelcome() {
     if (!mounted) return;
 
