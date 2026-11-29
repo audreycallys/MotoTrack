@@ -6,14 +6,17 @@ class MotorcycleAnimation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Lottie.asset(
-      'assets/animations/motorcycle_animation.json',
-      width: double.infinity,
-      height: 280,
-      fit: BoxFit.contain,
-      repeat: true,
-      animate: true,
-      frameRate: FrameRate.max,
+    return Transform.scale(
+      scale: 1.55,
+      child: Lottie.asset(
+        'assets/animations/motorcycle_animation.json',
+        width: double.infinity,
+        height: 290,
+        fit: BoxFit.contain,
+        repeat: true,
+        animate: true,
+        frameRate: FrameRate.max,
+      ),
     );
   }
 }
