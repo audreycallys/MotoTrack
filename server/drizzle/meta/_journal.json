@@ -8,6 +8,13 @@
       "when": 1795222221997,
       "tag": "0000_curly_xavin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795923777664,
+      "tag": "0001_illegal_wolverine",
+      "breakpoints": true
     }
   ]
 }

@@ -82,6 +82,7 @@ export const usersTable = pgTable("users", {
   email: varchar({ length: 100 }).notNull().unique(),
   password: varchar({ length: 255 }).notNull(),
   phone: varchar({ length: 20 }),
+  profileImageUrl: text("profile_image_url"),
   createdAt: timestamp("created_at", {
     withTimezone: true,
   })

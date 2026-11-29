@@ -2,7 +2,13 @@ import { z } from "zod";
 
 export const updateProfileSchema = z
   .object({
-    name: z.string().trim().min(3).max(100).optional(),
+    name: z
+      .string()
+      .trim()
+      .min(3, "Name must contain at least 3 characters")
+      .max(100)
+      .optional(),
+
     phone: z
       .string()
       .trim()

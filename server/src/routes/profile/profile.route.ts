@@ -1,10 +1,32 @@
-import { Router } from "express";
+import { Router, Request, Response, NextFunction } from "express";
+
+import multer from "multer";
+
 import profileController from "../../controllers/profile/profile.controller";
 import { authMiddleware } from "../../middleware/auth.middleware";
+import { uploadSingleImage } from "../../middleware/upload.middleware";
 
 const router = Router();
 
 router.use(authMiddleware);
+
+const handlePhotoUpload = (req: Request, res: Response, next: NextFunction) => {
+  uploadSingleImage(req, res, (error: unknown) => {
+    if (error) {
+      const tooLarge =
+        error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";
+
+      return res.status(tooLarge ? 413 : 400).json({
+        success: false,
+        message: tooLarge
+          ? "Image must not exceed 5 MB"
+          : "Invalid image upload",
+      });
+    }
+
+    next();
+  });
+};
 
 /**
  * @openapi
@@ -24,7 +46,7 @@ router.use(authMiddleware);
  *   patch:
  *     tags:
  *       - Profile
- *     summary: Update my profile
+ *     summary: Update name and phone
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -50,6 +72,44 @@ router.use(authMiddleware);
  *         description: Unauthorized
  */
 router.get("/", profileController.getProfile);
+
 router.patch("/", profileController.updateProfile);
+
+/**
+ * @openapi
+ * /api/profile/photo:
+ *   patch:
+ *     tags:
+ *       - Profile
+ *     summary: Upload or replace my profile photo
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - photo
+ *             properties:
+ *               photo:
+ *                 type: string
+ *                 format: binary
+ *     responses:
+ *       200:
+ *         description: Profile photo updated
+ *       400:
+ *         description: Invalid or missing image
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: User not found
+ *       413:
+ *         description: Image exceeds 5 MB
+ *       500:
+ *         description: Upload failed
+ */
+router.patch("/photo", handlePhotoUpload, profileController.updateProfilePhoto);
 
 export default router;
