@@ -9,6 +9,8 @@ import '../../../shared/widgets/custom_text_field.dart';
 import '../services/auth_service.dart';
 import '../widgets/auth_background.dart';
 
+import 'register_page.dart';
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -70,7 +72,7 @@ class _LoginPageState extends State<LoginPage>
 
     try {
       final user = await AuthService.login(
-        email: _emailController.text.trim(),
+        email: _emailController.text.trim().toLowerCase(),
         password: _passwordController.text,
       );
 
@@ -183,27 +185,22 @@ class _LoginPageState extends State<LoginPage>
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          // Logo
                                           _buildLogo(),
 
                                           const SizedBox(height: 24),
 
-                                          // Heading
                                           _buildHeading(),
 
                                           const SizedBox(height: 32),
 
-                                          // Form
                                           _buildForm(),
 
                                           const SizedBox(height: 40),
 
-                                          // Login Button
                                           _buildLoginButton(),
 
                                           const SizedBox(height: 16),
 
-                                          // Register Link
                                           _buildRegisterLink(),
                                         ],
                                       ),
@@ -424,13 +421,12 @@ class _LoginPageState extends State<LoginPage>
             onPressed: _isLoading
                 ? null
                 : () {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text('Register page coming soon'),
-                        ),
-                      );
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const RegisterPage(),
+                      ),
+                    );
                   },
             style: TextButton.styleFrom(
               foregroundColor: AppColors.primary,
