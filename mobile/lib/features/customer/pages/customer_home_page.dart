@@ -7,6 +7,8 @@ import '../../../core/network/api_service.dart';
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
 
+import '../../reminders/pages/reminder_page.dart';
+
 import '../models/dashboard_model.dart';
 import '../services/dashboard_service.dart';
 
@@ -35,10 +37,13 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
+  bool _isOpeningReminders = false;
 
   String? _errorMessage;
 
-  final GlobalKey _reminderKey = GlobalKey();
+  // ========================================
+  // LIFECYCLE
+  // ========================================
 
   @override
   void initState() {
@@ -90,7 +95,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       }
 
       _handleDashboardError();
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
 
       _handleDashboardError();
@@ -123,6 +128,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     }
   }
 
+  // ========================================
+  // SESSION HANDLING
+  // ========================================
+
   Future<void> _handleExpiredSession() async {
     try {
       await AuthService.logout();
@@ -133,7 +142,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
         MaterialPageRoute(builder: (_) => const LoginPage()),
         (_) => false,
       );
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
 
       _handleDashboardError();
@@ -141,24 +150,32 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
   }
 
   // ========================================
-  // NAVIGATION
+  // REMINDER NAVIGATION
   // ========================================
 
-  void _scrollToReminder() {
-    final reminderContext = _reminderKey.currentContext;
+  Future<void> _openReminders() async {
+    if (_isOpeningReminders) return;
 
-    if (reminderContext == null) return;
+    _isOpeningReminders = true;
 
-    Scrollable.ensureVisible(
-      reminderContext,
-      duration: AppConstants.scrollAnimationDuration,
-      curve: Curves.easeInOut,
-      alignment: 0.15,
-    );
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ReminderPage()),
+      );
+
+      if (!mounted) return;
+
+      // Refresh dashboard after returning
+      // from maintenance reminders.
+      await _loadDashboard(showLoading: false);
+    } finally {
+      _isOpeningReminders = false;
+    }
   }
 
   // ========================================
-  // UI
+  // MAIN UI
   // ========================================
 
   @override
@@ -168,6 +185,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       body: _buildBody(),
     );
   }
+
+  // ========================================
+  // PAGE BODY
+  // ========================================
 
   Widget _buildBody() {
     if (_isLoading && _dashboard == null) {
@@ -187,19 +208,24 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     return RefreshIndicator(
       color: AppColors.primary,
       backgroundColor: AppColors.white,
+
       onRefresh: () => _loadDashboard(showLoading: false),
+
       child: LayoutBuilder(
         builder: (context, constraints) {
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
+
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: AppConstants.maxContentWidth,
                   minHeight: constraints.maxHeight,
                 ),
+
                 child: SizedBox(
                   width: double.infinity,
+
                   child: _buildDashboard(dashboard),
                 ),
               ),
@@ -210,6 +236,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     );
   }
 
+  // ========================================
+  // DASHBOARD CONTENT
+  // ========================================
+
   Widget _buildDashboard(DashboardModel dashboard) {
     final activeService = dashboard.latestActiveService;
 
@@ -219,25 +249,35 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
     return ColoredBox(
       color: AppColors.dashboardBackground,
+
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+
         children: [
+          // ====================================
           // HEADER & VEHICLE CARD
+          // ====================================
           HomeHeader(
             profile: dashboard.profile,
+
             onProfileTap: () {
               widget.onNavigate(4);
             },
+
             vehicleCard: HomeVehicleCard(
               vehicle: dashboard.primaryVehicle,
+
               totalVehicles: dashboard.totalVehicles,
+
               onTap: () {
                 widget.onNavigate(1);
               },
             ),
           ),
 
+          // ====================================
           // MAIN CONTENT
+          // ====================================
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppConstants.screenPadding,
@@ -245,14 +285,21 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
               AppConstants.screenPadding,
               AppConstants.sectionSpacing,
             ),
+
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+
               children: [
+                // ==================================
                 // ACTIVE SERVICE
+                // ==================================
                 HomeActiveService(
                   order: activeService,
+
                   vehicle: serviceVehicle,
+
                   totalActiveServices: dashboard.totalActiveServices,
+
                   onTap: () {
                     widget.onNavigate(2);
                   },
@@ -260,31 +307,37 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
                 const SizedBox(height: AppConstants.sectionSpacing),
 
+                // ==================================
                 // QUICK ACTIONS
+                // ==================================
                 HomeQuickActions(
                   onVehiclesTap: () {
                     widget.onNavigate(1);
                   },
+
                   onServiceTap: () {
                     widget.onNavigate(2);
                   },
+
                   onHistoryTap: () {
                     widget.onNavigate(3);
                   },
-                  onReminderTap: _scrollToReminder,
+
+                  onReminderTap: _openReminders,
                 ),
 
                 const SizedBox(height: AppConstants.sectionSpacing),
 
+                // ==================================
                 // MAINTENANCE REMINDER
-                Container(
-                  key: _reminderKey,
+                // ==================================
+                SizedBox(
                   width: double.infinity,
+
                   child: HomeReminderCard(
                     reminder: dashboard.nearestReminder,
-                    onTap: () {
-                      widget.onNavigate(2);
-                    },
+
+                    onTap: _openReminders,
                   ),
                 ),
               ],
@@ -303,6 +356,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     return const Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
+
         children: [
           CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
 
@@ -310,6 +364,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
           Text(
             'Loading your dashboard...',
+
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: AppConstants.fontSm,
@@ -328,8 +383,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppConstants.spacingXl),
+
         child: Column(
           mainAxisSize: MainAxisSize.min,
+
           children: [
             const Icon(
               Icons.cloud_off_rounded,
@@ -341,7 +398,9 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
             const Text(
               'Something went wrong',
+
               textAlign: TextAlign.center,
+
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: AppConstants.fontXl,
@@ -353,7 +412,9 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
             Text(
               _errorMessage ?? 'Unable to load your dashboard.',
+
               textAlign: TextAlign.center,
+
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 13,
@@ -365,6 +426,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
             ElevatedButton(
               onPressed: _loadDashboard,
+
               child: const Text('Try Again'),
             ),
           ],
