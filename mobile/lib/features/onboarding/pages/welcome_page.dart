@@ -7,6 +7,9 @@ import '../../../core/constants/app_constants.dart';
 import '../widgets/motorcycle_animation.dart';
 import '../widgets/motorcycle_background.dart';
 
+import '../../auth/pages/login_page.dart';
+import '../../auth/pages/register_page.dart';
+
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
 
@@ -204,11 +207,11 @@ class _WelcomePageState extends State<WelcomePage>
                                 height: 54,
                                 child: ElevatedButton(
                                   onPressed: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Register page coming soon',
-                                        ),
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            const RegisterPage(),
                                       ),
                                     );
                                   },
@@ -253,9 +256,10 @@ class _WelcomePageState extends State<WelcomePage>
                               ),
                               TextButton(
                                 onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Login page coming soon'),
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const LoginPage(),
                                     ),
                                   );
                                 },
