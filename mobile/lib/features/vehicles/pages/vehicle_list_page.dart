@@ -7,6 +7,8 @@ import '../../../core/network/api_service.dart';
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
 
+import '../../customer/widgets/customer_page_header.dart';
+
 import '../models/vehicle_model.dart';
 import '../services/vehicle_service.dart';
 
@@ -33,6 +35,10 @@ class _VehicleListPageState extends State<VehicleListPage> {
   String? _errorMessage;
 
   int? _deletingVehicleId;
+
+  // ========================================
+  // LIFECYCLE
+  // ========================================
 
   @override
   void initState() {
@@ -109,6 +115,10 @@ class _VehicleListPageState extends State<VehicleListPage> {
     }
   }
 
+  // ========================================
+  // SESSION HANDLING
+  // ========================================
+
   Future<void> _handleExpiredSession() async {
     try {
       await AuthService.logout();
@@ -165,7 +175,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
   }
 
   // ========================================
-  // DELETE VEHICLE
+  // CONFIRM DELETE
   // ========================================
 
   Future<void> _confirmDelete(VehicleModel vehicle) async {
@@ -176,26 +186,33 @@ class _VehicleListPageState extends State<VehicleListPage> {
       builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: AppColors.white,
+
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.modalRadius),
           ),
+
           icon: const Icon(
             Icons.delete_outline_rounded,
             color: AppColors.error,
             size: 38,
           ),
+
           title: const Text('Delete Motorcycle?', textAlign: TextAlign.center),
+
           content: Text(
             'Are you sure you want to remove '
             '${vehicle.fullName} from your garage?',
             textAlign: TextAlign.center,
           ),
+
           actionsAlignment: MainAxisAlignment.center,
+
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext, false);
               },
+
               child: const Text(
                 'Cancel',
                 style: TextStyle(color: AppColors.textSecondary),
@@ -205,11 +222,14 @@ class _VehicleListPageState extends State<VehicleListPage> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.error,
+
                 minimumSize: const Size(100, AppConstants.compactButtonHeight),
               ),
+
               onPressed: () {
                 Navigator.pop(dialogContext, true);
               },
+
               child: const Text('Delete'),
             ),
           ],
@@ -221,6 +241,10 @@ class _VehicleListPageState extends State<VehicleListPage> {
 
     await _deleteVehicle(vehicle);
   }
+
+  // ========================================
+  // DELETE VEHICLE
+  // ========================================
 
   Future<void> _deleteVehicle(VehicleModel vehicle) async {
     if (_deletingVehicleId != null) return;
@@ -266,24 +290,32 @@ class _VehicleListPageState extends State<VehicleListPage> {
     }
   }
 
+  // ========================================
+  // SNACKBAR
+  // ========================================
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
+
         backgroundColor: isError ? AppColors.error : AppColors.success,
       ),
     );
   }
 
   // ========================================
-  // UI
+  // MAIN UI
   // ========================================
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.dashboardBackground,
+
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+
         children: [
           _buildHeader(),
 
@@ -293,154 +325,29 @@ class _VehicleListPageState extends State<VehicleListPage> {
     );
   }
 
+  // ========================================
+  // REUSABLE CUSTOMER HEADER
+  // ========================================
+
   Widget _buildHeader() {
-    return Stack(
-      children: [
-        // ========================================
-        // AUTOMOTIVE BACKGROUND
-        // ========================================
-        Positioned.fill(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const ColoredBox(color: AppColors.dark),
+    return CustomerPageHeader(
+      eyebrow: 'YOUR PERSONAL GARAGE',
 
-              Image.asset(
-                AppConstants.automotiveHeader,
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-                errorBuilder: (_, __, ___) {
-                  return const SizedBox.shrink();
-                },
-              ),
+      title: 'My Bike',
 
-              // Dark overlay for text readability.
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xE6111827),
-                      Color(0x99111827),
-                      Color(0x66111827),
-                    ],
-                    stops: [0, 0.6, 1],
-                  ),
-                ),
-              ),
+      subtitle: 'Your garage, always within reach.',
 
-              // Smooth transition to page background.
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.transparent,
-                      AppColors.dashboardBackground,
-                    ],
-                    stops: [0, 0.72, 1],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      actionLabel: 'Add Bike',
 
-        // ========================================
-        // HEADER CONTENT
-        // ========================================
-        SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppConstants.maxContentWidth,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppConstants.screenPadding,
-                  AppConstants.spacingLg,
-                  AppConstants.screenPadding,
-                  AppConstants.spacingXl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'YOUR PERSONAL GARAGE',
-                      style: TextStyle(
-                        color: AppColors.automotiveHighlight,
-                        fontSize: 9,
-                        letterSpacing: 1.1,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+      actionIcon: Icons.add_rounded,
 
-                    const SizedBox(height: AppConstants.spacingSm),
-
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'My Bike',
-                            style: TextStyle(
-                              color: AppColors.white,
-                              fontSize: AppConstants.fontGreeting,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.6,
-                            ),
-                          ),
-                        ),
-
-                        ElevatedButton.icon(
-                          onPressed: _deletingVehicleId != null
-                              ? null
-                              : _addVehicle,
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(
-                              0,
-                              AppConstants.compactButtonHeight,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppConstants.spacingSmd,
-                            ),
-                          ),
-                          icon: const Icon(Icons.add_rounded, size: 19),
-                          label: const Text(
-                            'Add Bike',
-                            style: TextStyle(
-                              fontSize: AppConstants.fontSm,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingSm),
-
-                    const Text(
-                      'Your garage, always within reach.',
-                      style: TextStyle(
-                        color: AppColors.textOnDark,
-                        fontSize: AppConstants.fontSm,
-                        height: 1.5,
-                      ),
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingLg),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+      onAction: _deletingVehicleId != null ? null : _addVehicle,
     );
   }
+
+  // ========================================
+  // PAGE BODY
+  // ========================================
 
   Widget _buildBody() {
     if (_isLoading && _vehicles.isEmpty) {
@@ -453,20 +360,27 @@ class _VehicleListPageState extends State<VehicleListPage> {
 
     return RefreshIndicator(
       color: AppColors.primary,
+
       backgroundColor: AppColors.white,
+
       onRefresh: () => _loadVehicles(showLoading: false),
+
       child: LayoutBuilder(
         builder: (context, constraints) {
+          // EMPTY STATE
           if (_vehicles.isEmpty) {
             return SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
+
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
+
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       maxWidth: AppConstants.maxContentWidth,
                     ),
+
                     child: VehicleEmptyState(onAdd: _addVehicle),
                   ),
                 ),
@@ -474,17 +388,22 @@ class _VehicleListPageState extends State<VehicleListPage> {
             );
           }
 
+          // VEHICLE LIST
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
+
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: AppConstants.maxContentWidth,
                 ),
+
                 child: Padding(
                   padding: const EdgeInsets.all(AppConstants.screenPadding),
+
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
+
                     children: [
                       _buildSectionHeader(),
 
@@ -495,10 +414,14 @@ class _VehicleListPageState extends State<VehicleListPage> {
                           padding: const EdgeInsets.only(
                             bottom: AppConstants.spacingMd,
                           ),
+
                           child: VehicleCard(
                             vehicle: vehicle,
+
                             isDeleting: _deletingVehicleId == vehicle.id,
+
                             onEdit: () => _editVehicle(vehicle),
+
                             onDelete: () => _confirmDelete(vehicle),
                           ),
                         ),
@@ -514,6 +437,10 @@ class _VehicleListPageState extends State<VehicleListPage> {
     );
   }
 
+  // ========================================
+  // GARAGE SECTION HEADER
+  // ========================================
+
   Widget _buildSectionHeader() {
     final count = _vehicles.length;
 
@@ -522,6 +449,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
         const Expanded(
           child: Text(
             'My Garage',
+
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: AppConstants.fontLg,
@@ -533,6 +461,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
 
         Text(
           '$count ${count == 1 ? 'motorcycle' : 'motorcycles'}',
+
           style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: AppConstants.fontSm,
@@ -542,10 +471,15 @@ class _VehicleListPageState extends State<VehicleListPage> {
     );
   }
 
+  // ========================================
+  // LOADING STATE
+  // ========================================
+
   Widget _buildLoading() {
     return const Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
+
         children: [
           CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
 
@@ -553,6 +487,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
 
           Text(
             'Loading your motorcycles...',
+
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: AppConstants.fontSm,
@@ -563,12 +498,18 @@ class _VehicleListPageState extends State<VehicleListPage> {
     );
   }
 
+  // ========================================
+  // ERROR STATE
+  // ========================================
+
   Widget _buildError() {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppConstants.spacingXl),
+
         child: Column(
           mainAxisSize: MainAxisSize.min,
+
           children: [
             const Icon(
               Icons.cloud_off_rounded,
@@ -581,6 +522,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
             const Text(
               'Something went wrong',
               textAlign: TextAlign.center,
+
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: AppConstants.fontXl,
@@ -592,7 +534,9 @@ class _VehicleListPageState extends State<VehicleListPage> {
 
             Text(
               _errorMessage ?? 'Unable to load motorcycles.',
+
               textAlign: TextAlign.center,
+
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: AppConstants.fontSm,
@@ -603,7 +547,8 @@ class _VehicleListPageState extends State<VehicleListPage> {
             const SizedBox(height: AppConstants.spacingLg),
 
             ElevatedButton(
-              onPressed: _loadVehicles,
+              onPressed: _isLoadingRequest ? null : _loadVehicles,
+
               child: const Text('Try Again'),
             ),
           ],

@@ -9,6 +9,7 @@ import '../../vehicles/models/vehicle_model.dart';
 import '../models/service_order_model.dart';
 
 import 'service_status_badge.dart';
+import 'service_mini_progress.dart';
 
 class ServiceOrderCard extends StatelessWidget {
   final ServiceOrderModel order;
@@ -18,82 +19,71 @@ class ServiceOrderCard extends StatelessWidget {
   const ServiceOrderCard({
     super.key,
     required this.order,
-    required this.vehicle,
     required this.onTap,
+    this.vehicle,
   });
+
+  String get _actionLabel {
+    if (order.needsEstimateApproval) {
+      return 'Review Estimate';
+    }
+
+    if (order.isCompleted) {
+      return 'View Service & Payment';
+    }
+
+    return 'Track Service';
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
+      padding: const EdgeInsets.all(AppConstants.cardPadding),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppConstants.cardRadius),
         boxShadow: [
           BoxShadow(
-            color: AppColors.dark.withValues(alpha: 0.045),
-            blurRadius: 14,
+            color: AppColors.dark.withValues(alpha: 0.035),
+            blurRadius: 16,
             offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: Material(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppConstants.cardPadding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildOrderHeader(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeader(),
 
-                const SizedBox(height: AppConstants.spacingMd),
+          const SizedBox(height: AppConstants.spacingMd),
 
-                const Divider(height: 1, color: AppColors.subtleBorder),
+          _buildVehicle(),
 
-                const SizedBox(height: AppConstants.spacingMd),
+          const SizedBox(height: AppConstants.spacingMd),
 
-                _buildVehicleInformation(),
+          const Divider(height: 1, color: AppColors.subtleBorder),
 
-                const SizedBox(height: AppConstants.spacingMd),
+          const SizedBox(height: AppConstants.spacingMd),
 
-                _buildStatusInformation(),
+          ServiceMiniProgress(order: order),
 
-                const SizedBox(height: AppConstants.spacingSmd),
+          const SizedBox(height: AppConstants.spacingMd),
 
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      'View Details',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: AppConstants.fontSm,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+          _buildStatusInformation(),
 
-                    SizedBox(width: AppConstants.spacingXs),
+          const SizedBox(height: AppConstants.spacingSmd),
 
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.primary,
-                      size: 19,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+          _buildActionButton(),
+        ],
       ),
     );
   }
 
-  Widget _buildOrderHeader() {
+  // ========================================
+  // CARD HEADER
+  // ========================================
+
+  Widget _buildHeader() {
     return Row(
       children: [
         Container(
@@ -106,7 +96,7 @@ class ServiceOrderCard extends StatelessWidget {
           child: const Icon(
             Icons.build_rounded,
             color: AppColors.primary,
-            size: 22,
+            size: 23,
           ),
         ),
 
@@ -138,18 +128,20 @@ class ServiceOrderCard extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(width: AppConstants.spacingSm),
-
-        ServiceStatusBadge(order: order),
+        Flexible(child: ServiceStatusBadge(order: order)),
       ],
     );
   }
 
-  Widget _buildVehicleInformation() {
+  // ========================================
+  // VEHICLE INFORMATION
+  // ========================================
+
+  Widget _buildVehicle() {
     return Row(
       children: [
         const Icon(
-          Icons.two_wheeler_outlined,
+          Icons.two_wheeler_rounded,
           color: AppColors.textSecondary,
           size: 25,
         ),
@@ -164,8 +156,9 @@ class ServiceOrderCard extends StatelessWidget {
                 vehicle?.fullName ?? 'Vehicle #${order.vehicleId}',
                 style: const TextStyle(
                   color: AppColors.textPrimary,
-                  fontSize: AppConstants.fontMd,
+                  fontSize: AppConstants.fontSm,
                   fontWeight: FontWeight.w600,
+                  height: 1.4,
                 ),
               ),
 
@@ -186,6 +179,10 @@ class ServiceOrderCard extends StatelessWidget {
       ],
     );
   }
+
+  // ========================================
+  // STATUS INFORMATION
+  // ========================================
 
   Widget _buildStatusInformation() {
     final color = ServiceStatusBadge.getStatusColor(order);
@@ -214,14 +211,14 @@ class ServiceOrderCard extends StatelessWidget {
         break;
 
       case 'awaiting_approval':
-        if (order.estimateStatus == 'approved') {
+        if (order.isEstimateApproved) {
           title = 'Estimate approved';
           subtitle = 'Awaiting service commencement.';
           icon = Icons.check_circle_outline_rounded;
-        } else if (order.estimateStatus == 'rejected') {
+        } else if (order.isEstimateRejected) {
           title = 'Estimate rejected';
           subtitle = 'Awaiting workshop follow-up.';
-          icon = Icons.info_outline_rounded;
+          icon = Icons.cancel_outlined;
         } else {
           title = 'Estimate available';
           subtitle = 'Review your service estimate.';
@@ -237,7 +234,7 @@ class ServiceOrderCard extends StatelessWidget {
 
       case 'final_inspection':
         title = 'Final inspection';
-        subtitle = 'The workshop is checking your motorcycle.';
+        subtitle = 'The workshop is performing final checks.';
         icon = Icons.fact_check_outlined;
         break;
 
@@ -250,7 +247,7 @@ class ServiceOrderCard extends StatelessWidget {
       case 'handed_over':
         title = 'Vehicle handed over';
         subtitle = 'Your service order is complete.';
-        icon = Icons.check_circle_outline_rounded;
+        icon = Icons.task_alt_rounded;
         break;
 
       case 'cancelled':
@@ -261,19 +258,19 @@ class ServiceOrderCard extends StatelessWidget {
 
       default:
         title = order.statusLabel;
-        subtitle = 'View your service details.';
+        subtitle = 'Current service status.';
         icon = Icons.info_outline_rounded;
     }
 
     return Container(
       padding: const EdgeInsets.all(AppConstants.spacingSmd),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: color.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 23),
+          Icon(icon, color: color, size: 21),
 
           const SizedBox(width: AppConstants.spacingSmd),
 
@@ -303,6 +300,43 @@ class ServiceOrderCard extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // ========================================
+  // ACTION BUTTON
+  // ========================================
+
+  Widget _buildActionButton() {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        backgroundColor: AppColors.primarySoft,
+        minimumSize: const Size(0, 40),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              _actionLabel,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: AppConstants.fontSm,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+
+          const SizedBox(width: AppConstants.spacingXs),
+
+          const Icon(Icons.chevron_right_rounded, size: 19),
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -6,6 +7,10 @@ import '../../../core/network/api_service.dart';
 
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
+
+import '../../customer/widgets/customer_page_header.dart';
+
+import '../../payments/pages/invoice_preview_page.dart';
 
 import '../../service_orders/models/service_order_model.dart';
 import '../../service_orders/pages/service_detail_page.dart';
@@ -17,6 +22,7 @@ import '../services/history_service.dart';
 
 import '../widgets/history_card.dart';
 import '../widgets/history_empty_state.dart';
+import '../widgets/history_overview.dart';
 
 class HistoryPage extends StatefulWidget {
   final bool isActive;
@@ -35,7 +41,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
-
   bool _hasLoaded = false;
 
   String? _errorMessage;
@@ -68,7 +73,6 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   void dispose() {
     _searchController.dispose();
-
     super.dispose();
   }
 
@@ -110,7 +114,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
       if (error.statusCode == 401) {
         await _handleExpiredSession();
-
         return;
       }
 
@@ -129,10 +132,6 @@ class _HistoryPageState extends State<HistoryPage> {
     }
   }
 
-  // ========================================
-  // SESSION HANDLING
-  // ========================================
-
   Future<void> _handleExpiredSession() async {
     try {
       await AuthService.logout();
@@ -146,10 +145,7 @@ class _HistoryPageState extends State<HistoryPage> {
     } catch (_) {
       if (!mounted) return;
 
-      _handleError(
-        'Your session has expired. '
-        'Please sign in again.',
-      );
+      _handleError('Your session has expired. Please sign in again.');
     }
   }
 
@@ -168,6 +164,16 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   // ========================================
+  // STATISTICS
+  // ========================================
+
+  int get _completedCount =>
+      _history.where((order) => order.isHandedOver).length;
+
+  int get _cancelledCount =>
+      _history.where((order) => order.isCancelled).length;
+
+  // ========================================
   // VEHICLE LOOKUP
   // ========================================
 
@@ -182,7 +188,7 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   // ========================================
-  // SEARCH AND FILTER
+  // SEARCH & FILTER
   // ========================================
 
   bool get _isFiltered =>
@@ -192,7 +198,6 @@ class _HistoryPageState extends State<HistoryPage> {
     final query = _searchQuery.trim().toLowerCase();
 
     return _history.where((order) {
-      // STATUS FILTER
       if (_selectedFilter == 'completed' && !order.isHandedOver) {
         return false;
       }
@@ -201,7 +206,6 @@ class _HistoryPageState extends State<HistoryPage> {
         return false;
       }
 
-      // SEARCH FILTER
       if (query.isEmpty) {
         return true;
       }
@@ -234,17 +238,54 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   // ========================================
-  // OPEN SERVICE DETAILS
+  // MONTHLY GROUPING
+  // ========================================
+
+  DateTime _historyDate(ServiceOrderModel order) {
+    return (order.handedOverAt ?? order.completedAt ?? order.createdAt)
+        .toLocal();
+  }
+
+  Map<String, List<ServiceOrderModel>> _groupHistoryByMonth(
+    List<ServiceOrderModel> history,
+  ) {
+    final sorted = [...history];
+
+    sorted.sort((a, b) {
+      final result = _historyDate(b).compareTo(_historyDate(a));
+
+      if (result != 0) return result;
+
+      return b.id.compareTo(a.id);
+    });
+
+    final groups = <String, List<ServiceOrderModel>>{};
+
+    for (final order in sorted) {
+      final month = DateFormat(
+        'MMMM yyyy',
+      ).format(_historyDate(order)).toUpperCase();
+
+      groups.putIfAbsent(month, () => []);
+
+      groups[month]!.add(order);
+    }
+
+    return groups;
+  }
+
+  // ========================================
+  // NAVIGATION
   // ========================================
 
   Future<void> _openServiceDetail(ServiceOrderModel order) async {
+    FocusScope.of(context).unfocus();
+
     await Navigator.push(
       context,
-
       MaterialPageRoute(
         builder: (_) => ServiceDetailPage(
           orderId: order.id,
-
           vehicle: _findVehicle(order.vehicleId),
         ),
       ),
@@ -255,6 +296,27 @@ class _HistoryPageState extends State<HistoryPage> {
     await _loadHistory(showLoading: false);
   }
 
+  void _openInvoice(ServiceOrderModel order) {
+    if (!order.isHandedOver ||
+        order.invoiceNumber == null ||
+        order.invoiceNumber!.trim().isEmpty ||
+        order.invoiceIssuedAt == null) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InvoicePreviewPage(
+          serviceOrderId: order.id,
+          invoiceNumber: order.invoiceNumber,
+        ),
+      ),
+    );
+  }
+
   // ========================================
   // MAIN UI
   // ========================================
@@ -263,157 +325,20 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: AppColors.dashboardBackground,
-
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-
         children: [
-          _buildHeader(),
+          const CustomerPageHeader(
+            eyebrow: 'YOUR SERVICE JOURNEY',
+            title: 'History',
+            subtitle: 'Keep track of your past motorcycle services.',
+          ),
 
           Expanded(child: _buildBody()),
         ],
       ),
     );
   }
-
-  // ========================================
-  // AUTOMOTIVE HEADER
-  // ========================================
-
-  Widget _buildHeader() {
-    return Stack(
-      children: [
-        // BACKGROUND IMAGE
-        Positioned.fill(
-          child: Image.asset(
-            AppConstants.automotiveHeader,
-
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-
-            errorBuilder: (_, __, ___) {
-              return const ColoredBox(color: AppColors.dark);
-            },
-          ),
-        ),
-
-        // DARK OVERLAY
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-
-                colors: [
-                  Color(0xE6111827),
-                  Color(0x99111827),
-                  Color(0x66111827),
-                ],
-
-                stops: [0.0, 0.6, 1.0],
-              ),
-            ),
-          ),
-        ),
-
-        // BOTTOM FADE
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-
-                colors: [
-                  Colors.transparent,
-                  Colors.transparent,
-                  AppColors.dashboardBackground,
-                ],
-
-                stops: [0.0, 0.72, 1.0],
-              ),
-            ),
-          ),
-        ),
-
-        SafeArea(
-          bottom: false,
-
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppConstants.maxContentWidth,
-              ),
-
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppConstants.screenPadding,
-                  AppConstants.spacingLg,
-                  AppConstants.screenPadding,
-                  AppConstants.spacingXl,
-                ),
-
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-
-                  children: [
-                    const Text(
-                      'YOUR SERVICE JOURNEY',
-
-                      style: TextStyle(
-                        color: AppColors.automotiveHighlight,
-
-                        fontSize: AppConstants.fontXs,
-
-                        fontWeight: FontWeight.w600,
-
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingSm),
-
-                    const Text(
-                      'History',
-
-                      style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.8,
-                      ),
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingSm),
-
-                    const Text(
-                      'Keep track of your past '
-                      'motorcycle services.',
-
-                      style: TextStyle(
-                        color: AppColors.textOnDark,
-
-                        fontSize: AppConstants.fontSm,
-
-                        height: 1.5,
-                      ),
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingLg),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ========================================
-  // PAGE BODY
-  // ========================================
 
   Widget _buildBody() {
     if (_isLoading && !_hasLoaded) {
@@ -428,63 +353,79 @@ class _HistoryPageState extends State<HistoryPage> {
 
     final history = _filteredHistory;
 
+    final groupedHistory = _groupHistoryByMonth(history);
+
     return RefreshIndicator(
       color: AppColors.primary,
-
       onRefresh: () => _loadHistory(showLoading: false),
-
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(
           AppConstants.screenPadding,
-          AppConstants.spacingLg,
+          AppConstants.spacingMd,
           AppConstants.screenPadding,
           AppConstants.spacingLg,
         ),
-
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               maxWidth: AppConstants.maxContentWidth,
             ),
-
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-
               children: [
+                // OVERVIEW
+                HistoryOverview(
+                  completedCount: _completedCount,
+                  cancelledCount: _cancelledCount,
+                ),
+
+                const SizedBox(height: AppConstants.spacingLg),
+
+                // SEARCH
                 _buildSearchField(),
 
-                const SizedBox(height: AppConstants.spacingMd),
+                const SizedBox(height: AppConstants.spacingSmd),
 
+                // FILTER
                 _buildFilters(),
 
                 const SizedBox(height: AppConstants.sectionSpacing),
 
+                // SECTION HEADING
                 _buildSectionHeader(history.length),
 
                 const SizedBox(height: AppConstants.spacingMd),
 
+                // EMPTY STATE
                 if (history.isEmpty)
                   HistoryEmptyState(
                     isFiltered: _isFiltered,
-
                     onClearFilters: _clearFilters,
                   )
                 else
-                  for (int index = 0; index < history.length; index++) ...[
-                    HistoryCard(
-                      order: history[index],
+                  // MONTHLY HISTORY
+                  for (final group in groupedHistory.entries) ...[
+                    _buildMonthHeading(group.key),
 
-                      vehicle: _findVehicle(history[index].vehicleId),
+                    const SizedBox(height: AppConstants.spacingSmd),
 
-                      onTap: () {
-                        _openServiceDetail(history[index]);
-                      },
-                    ),
+                    for (final order in group.value)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppConstants.spacingSmd,
+                        ),
+                        child: HistoryCard(
+                          key: ValueKey(order.id),
+                          order: order,
+                          vehicle: _findVehicle(order.vehicleId),
+                          onTap: () => _openServiceDetail(order),
+                          onInvoice: () => _openInvoice(order),
+                        ),
+                      ),
 
-                    if (index < history.length - 1)
-                      const SizedBox(height: AppConstants.spacingMd),
+                    const SizedBox(height: AppConstants.spacingSm),
                   ],
               ],
             ),
@@ -501,35 +442,28 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget _buildSearchField() {
     return TextField(
       controller: _searchController,
-
       onChanged: (value) {
         setState(() {
           _searchQuery = value;
         });
       },
-
       style: const TextStyle(
         fontSize: AppConstants.fontSm,
         color: AppColors.textPrimary,
       ),
-
       decoration: InputDecoration(
-        hintText: 'Search service or motorcycle...',
-
+        hintText: 'Search service history...',
         hintStyle: const TextStyle(
           fontSize: AppConstants.fontSm,
           color: AppColors.textSecondary,
         ),
-
         filled: true,
         fillColor: AppColors.white,
-
         prefixIcon: const Icon(
           Icons.search_rounded,
           color: AppColors.textSecondary,
-          size: 22,
+          size: 21,
         ),
-
         suffixIcon: _searchQuery.isNotEmpty
             ? IconButton(
                 onPressed: () {
@@ -539,28 +473,21 @@ class _HistoryPageState extends State<HistoryPage> {
                     _searchQuery = '';
                   });
                 },
-
-                icon: const Icon(Icons.close_rounded, size: 19),
+                icon: const Icon(Icons.close_rounded, size: 18),
               )
             : null,
-
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppConstants.spacingMd,
-          vertical: 15,
+          vertical: 14,
         ),
-
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.inputRadius),
-
           borderSide: const BorderSide(color: AppColors.subtleBorder),
         ),
-
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.inputRadius),
-
           borderSide: const BorderSide(color: AppColors.primary),
         ),
-
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.inputRadius),
         ),
@@ -569,31 +496,17 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   // ========================================
-  // FILTER OPTIONS
+  // FILTER CHIPS
   // ========================================
 
   Widget _buildFilters() {
-    return Row(
+    return Wrap(
+      spacing: AppConstants.spacingSm,
+      runSpacing: AppConstants.spacingSm,
       children: [
-        Expanded(
-          child: _buildFilter(label: 'All', value: 'all'),
-        ),
-
-        const SizedBox(width: AppConstants.spacingSm),
-
-        Expanded(
-          flex: 2,
-
-          child: _buildFilter(label: 'Completed', value: 'completed'),
-        ),
-
-        const SizedBox(width: AppConstants.spacingSm),
-
-        Expanded(
-          flex: 2,
-
-          child: _buildFilter(label: 'Cancelled', value: 'cancelled'),
-        ),
+        _buildFilter(label: 'All', value: 'all'),
+        _buildFilter(label: 'Completed', value: 'completed'),
+        _buildFilter(label: 'Cancelled', value: 'cancelled'),
       ],
     );
   }
@@ -601,49 +514,34 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget _buildFilter({required String label, required String value}) {
     final selected = _selectedFilter == value;
 
-    return Material(
-      color: selected ? AppColors.primary : AppColors.white,
-
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: AppColors.primary,
+      backgroundColor: AppColors.white,
+      labelStyle: TextStyle(
+        color: selected ? AppColors.white : AppColors.textSecondary,
+        fontSize: AppConstants.fontSm,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      ),
+      side: BorderSide(
+        color: selected ? AppColors.primary : AppColors.subtleBorder,
+      ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
-
-        side: BorderSide(
-          color: selected ? AppColors.primary : AppColors.subtleBorder,
-        ),
+        borderRadius: BorderRadius.circular(AppConstants.pillRadius),
       ),
-
-      clipBehavior: Clip.antiAlias,
-
-      child: InkWell(
-        onTap: () {
-          setState(() {
-            _selectedFilter = value;
-          });
-        },
-
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
-
-          child: Text(
-            label,
-
-            textAlign: TextAlign.center,
-
-            style: TextStyle(
-              color: selected ? AppColors.white : AppColors.textSecondary,
-
-              fontSize: AppConstants.fontSm,
-
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+      onSelected: (_) {
+        setState(() {
+          _selectedFilter = value;
+        });
+      },
     );
   }
 
   // ========================================
-  // SECTION HEADER
+  // HEADINGS
   // ========================================
 
   Widget _buildSectionHeader(int count) {
@@ -652,7 +550,6 @@ class _HistoryPageState extends State<HistoryPage> {
         const Expanded(
           child: Text(
             'Service History',
-
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: AppConstants.fontLg,
@@ -664,11 +561,32 @@ class _HistoryPageState extends State<HistoryPage> {
 
         Text(
           '$count ${count == 1 ? 'record' : 'records'}',
-
           style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: AppConstants.fontXs,
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMonthHeading(String title) {
+    return Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: AppConstants.fontXs,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        ),
+
+        const SizedBox(width: AppConstants.spacingSmd),
+
+        const Expanded(
+          child: Divider(color: AppColors.subtleBorder, height: 1),
         ),
       ],
     );
@@ -682,10 +600,8 @@ class _HistoryPageState extends State<HistoryPage> {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppConstants.spacingXl),
-
         child: Column(
           mainAxisSize: MainAxisSize.min,
-
           children: [
             const Icon(
               Icons.cloud_off_rounded,
@@ -697,9 +613,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
             Text(
               _errorMessage ?? 'Unable to load service history.',
-
               textAlign: TextAlign.center,
-
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: AppConstants.fontSm,
@@ -710,7 +624,6 @@ class _HistoryPageState extends State<HistoryPage> {
 
             ElevatedButton(
               onPressed: _isLoadingRequest ? null : _loadHistory,
-
               child: const Text('Try Again'),
             ),
           ],

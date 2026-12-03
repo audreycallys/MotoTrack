@@ -17,6 +17,8 @@ import '../widgets/service_order_card.dart';
 import 'service_request_page.dart';
 import 'service_detail_page.dart';
 
+import '../../customer/widgets/customer_page_header.dart';
+
 class ServiceListPage extends StatefulWidget {
   final bool isActive;
   final VoidCallback? onNavigateToVehicles;
@@ -313,152 +315,12 @@ class _ServiceListPageState extends State<ServiceListPage> {
   }
 
   Widget _buildHeader() {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const ColoredBox(color: AppColors.dark),
-
-              Image.asset(
-                AppConstants.automotiveHeader,
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-                errorBuilder: (_, __, ___) {
-                  return const SizedBox.shrink();
-                },
-              ),
-
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xE6111827),
-                      Color(0x99111827),
-                      Color(0x66111827),
-                    ],
-                    stops: [0, 0.6, 1],
-                  ),
-                ),
-              ),
-
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.transparent,
-                      AppColors.dashboardBackground,
-                    ],
-                    stops: [0, 0.72, 1],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppConstants.maxContentWidth,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppConstants.screenPadding,
-                  AppConstants.spacingLg,
-                  AppConstants.screenPadding,
-                  AppConstants.spacingXl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'MOTORCYCLE CARE',
-                      style: TextStyle(
-                        color: AppColors.automotiveHighlight,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingSm),
-
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Service',
-                            style: TextStyle(
-                              color: AppColors.white,
-                              fontSize: AppConstants.fontGreeting,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.6,
-                            ),
-                          ),
-                        ),
-
-                        ElevatedButton.icon(
-                          onPressed: _isOpeningRequest
-                              ? null
-                              : _openServiceRequest,
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size(
-                              0,
-                              AppConstants.compactButtonHeight,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppConstants.spacingSmd,
-                            ),
-                          ),
-                          icon: _isOpeningRequest
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    color: AppColors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.add_rounded, size: 19),
-                          label: const Text(
-                            'New Request',
-                            style: TextStyle(
-                              fontSize: AppConstants.fontSm,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingSm),
-
-                    const Text(
-                      'Manage and track your motorcycle services.',
-                      style: TextStyle(
-                        color: AppColors.textOnDark,
-                        fontSize: AppConstants.fontSm,
-                        height: 1.5,
-                      ),
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingLg),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+    return CustomerPageHeader(
+      eyebrow: 'MOTORCYCLE CARE',
+      title: 'Service',
+      subtitle: 'Manage and track your motorcycle services.',
+      actionLabel: 'New Request',
+      onAction: () => _openServiceRequest(),
     );
   }
 
