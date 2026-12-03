@@ -20,6 +20,8 @@ import '../widgets/service_photo.dart';
 import '../widgets/service_progress_updates.dart';
 import '../widgets/service_estimate_card.dart';
 
+import '../../payments/widgets/payment_section.dart';
+
 class ServiceDetailPage extends StatefulWidget {
   final int orderId;
   final VehicleModel? vehicle;
@@ -483,6 +485,23 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                         label: const Text('Refresh estimate status'),
                       ),
                     ),
+                ],
+
+                // ====================================
+                // PAYMENT & INVOICE
+                // ====================================
+                if (order.isCompleted || order.isHandedOver) ...[
+                  _sectionSpacing(),
+
+                  PaymentSection(
+                    key: ValueKey(order.id),
+
+                    order: order,
+
+                    onRefreshOrder: () async {
+                      await _loadDetail(showLoading: false);
+                    },
+                  ),
                 ],
 
                 // ====================================
