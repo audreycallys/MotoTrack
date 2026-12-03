@@ -38,115 +38,14 @@ class VehicleCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildVehicleImage(),
-
-          const SizedBox(height: AppConstants.spacingMd),
-
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  vehicle.fullName,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: AppConstants.fontXl,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-              ),
+              Expanded(flex: 4, child: _buildVehicleImage()),
 
-              PopupMenuButton<String>(
-                enabled: !isDeleting,
-                tooltip: 'Vehicle options',
-                padding: EdgeInsets.zero,
-                icon: const Icon(
-                  Icons.more_vert_rounded,
-                  color: AppColors.textSecondary,
-                ),
-                onSelected: (value) {
-                  if (value == 'edit') {
-                    onEdit();
-                  }
+              const SizedBox(width: AppConstants.spacingMd),
 
-                  if (value == 'delete') {
-                    onDelete();
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 19,
-                          color: AppColors.textSecondary,
-                        ),
-
-                        SizedBox(width: AppConstants.spacingSmd),
-
-                        Text('Edit motorcycle'),
-                      ],
-                    ),
-                  ),
-
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline_rounded,
-                          color: AppColors.error,
-                          size: 20,
-                        ),
-
-                        SizedBox(width: AppConstants.spacingSmd),
-
-                        Text(
-                          'Delete motorcycle',
-                          style: TextStyle(color: AppColors.error),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppConstants.spacingXs),
-
-          Wrap(
-            spacing: AppConstants.spacingSm,
-            runSpacing: AppConstants.spacingXs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              const Icon(
-                Icons.credit_card_rounded,
-                size: 16,
-                color: AppColors.textSecondary,
-              ),
-
-              Text(
-                vehicle.plateNumber,
-                style: const TextStyle(
-                  fontSize: AppConstants.fontSm,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-
-              const Text('·', style: TextStyle(color: AppColors.textSecondary)),
-
-              Text(
-                vehicle.year.toString(),
-                style: const TextStyle(
-                  fontSize: AppConstants.fontSm,
-                  color: AppColors.textSecondary,
-                ),
-              ),
+              Expanded(flex: 6, child: _buildVehicleInformation()),
             ],
           ),
 
@@ -156,43 +55,44 @@ class VehicleCard extends StatelessWidget {
 
           const SizedBox(height: AppConstants.spacingSmd),
 
-          OutlinedButton.icon(
-            onPressed: isDeleting ? null : onEdit,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, AppConstants.compactButtonHeight),
-            ),
-            icon: isDeleting
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.edit_outlined, size: 17),
-            label: Text(isDeleting ? 'Deleting...' : 'Edit Motorcycle'),
+          Row(
+            children: [
+              Expanded(child: _buildEditButton()),
+
+              const SizedBox(width: AppConstants.spacingSm),
+
+              Expanded(child: _buildDeleteButton()),
+            ],
           ),
         ],
       ),
     );
   }
 
+  // ========================================
+  // VEHICLE IMAGE
+  // ========================================
+
   Widget _buildVehicleImage() {
     return Container(
-      height: 150,
+      height: 112,
       decoration: BoxDecoration(
         gradient: AppColors.vehicleGradient,
         borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
+        alignment: Alignment.center,
         children: [
+          // Soft orange lighting.
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: const Alignment(0.8, 0.9),
-                  radius: 0.85,
+                  center: const Alignment(0.85, 0.9),
+                  radius: 0.9,
                   colors: [
-                    AppColors.primary.withValues(alpha: 0.25),
+                    AppColors.primary.withValues(alpha: 0.22),
                     Colors.transparent,
                   ],
                 ),
@@ -200,19 +100,19 @@ class VehicleCard extends StatelessWidget {
             ),
           ),
 
+          // Decorative automotive lines.
           Positioned(
-            top: -35,
-            right: 15,
+            right: -15,
+            top: -25,
             child: Transform.rotate(
               angle: 0.52,
               child: Container(
-                width: 65,
-                height: 240,
+                width: 42,
+                height: 180,
                 decoration: BoxDecoration(
                   border: Border.symmetric(
                     vertical: BorderSide(
                       color: AppColors.white.withValues(alpha: 0.5),
-                      width: 1.2,
                     ),
                   ),
                 ),
@@ -220,34 +120,37 @@ class VehicleCard extends StatelessWidget {
             ),
           ),
 
+          // Ground shadow.
           Positioned(
-            bottom: 19,
-            left: 65,
-            right: 65,
+            bottom: 17,
+            left: 12,
+            right: 12,
             child: Container(
-              height: 8,
+              height: 5,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppConstants.pillRadius),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 14,
+                    blurRadius: 10,
                   ),
                 ],
               ),
             ),
           ),
 
+          // Universal motorcycle asset.
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.all(AppConstants.spacingSmd),
+              padding: const EdgeInsets.all(AppConstants.spacingSm),
               child: Image.asset(
                 AppConstants.motorcycleImage,
                 fit: BoxFit.contain,
+                semanticLabel: 'Illustrative motorcycle image',
                 errorBuilder: (_, __, ___) {
                   return const Icon(
                     Icons.two_wheeler_rounded,
-                    size: 80,
+                    size: 48,
                     color: AppColors.dark,
                   );
                 },
@@ -255,6 +158,128 @@ class VehicleCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ========================================
+  // VEHICLE INFORMATION
+  // ========================================
+
+  Widget _buildVehicleInformation() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          vehicle.fullName,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: AppConstants.fontLg,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            height: 1.35,
+          ),
+        ),
+
+        const SizedBox(height: AppConstants.spacingSmd),
+
+        _buildInformationRow(
+          icon: Icons.credit_card_rounded,
+          value: vehicle.plateNumber,
+        ),
+
+        const SizedBox(height: AppConstants.spacingSm),
+
+        _buildInformationRow(
+          icon: Icons.calendar_today_outlined,
+          value: vehicle.year.toString(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInformationRow({required IconData icon, required String value}) {
+    return Row(
+      children: [
+        Icon(icon, color: AppColors.textSecondary, size: 15),
+
+        const SizedBox(width: AppConstants.spacingSm),
+
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppConstants.fontSm,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ========================================
+  // EDIT BUTTON
+  // ========================================
+
+  Widget _buildEditButton() {
+    return TextButton.icon(
+      onPressed: isDeleting ? null : onEdit,
+      style: TextButton.styleFrom(
+        backgroundColor: AppColors.primarySoft,
+        foregroundColor: AppColors.primary,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingSm),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+        ),
+      ),
+      icon: const Icon(Icons.edit_outlined, size: 17),
+      label: const Text(
+        'Edit',
+        style: TextStyle(
+          fontSize: AppConstants.fontSm,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  // ========================================
+  // DELETE BUTTON
+  // ========================================
+
+  Widget _buildDeleteButton() {
+    return TextButton.icon(
+      onPressed: isDeleting ? null : onDelete,
+      style: TextButton.styleFrom(
+        backgroundColor: AppColors.errorSoft,
+        foregroundColor: AppColors.error,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: AppConstants.spacingSm),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+        ),
+      ),
+      icon: isDeleting
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                color: AppColors.error,
+                strokeWidth: 2,
+              ),
+            )
+          : const Icon(Icons.delete_outline_rounded, size: 18),
+      label: Text(
+        isDeleting ? 'Deleting...' : 'Delete',
+        style: const TextStyle(
+          fontSize: AppConstants.fontSm,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

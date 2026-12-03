@@ -294,75 +294,151 @@ class _VehicleListPageState extends State<VehicleListPage> {
   }
 
   Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(color: AppColors.dark),
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppConstants.maxContentWidth,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppConstants.screenPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'My Bike',
-                          style: TextStyle(
-                            color: AppColors.white,
-                            fontSize: AppConstants.fontGreeting,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.6,
-                          ),
-                        ),
-                      ),
+    return Stack(
+      children: [
+        // ========================================
+        // AUTOMOTIVE BACKGROUND
+        // ========================================
+        Positioned.fill(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: AppColors.dark),
 
-                      ElevatedButton.icon(
-                        onPressed: _deletingVehicleId != null
-                            ? null
-                            : _addVehicle,
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(
-                            0,
-                            AppConstants.compactButtonHeight,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppConstants.spacingSmd,
-                          ),
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text(
-                          'Add Bike',
-                          style: TextStyle(fontSize: AppConstants.fontSm),
-                        ),
-                      ),
+              Image.asset(
+                AppConstants.automotiveHeader,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                errorBuilder: (_, __, ___) {
+                  return const SizedBox.shrink();
+                },
+              ),
+
+              // Dark overlay for text readability.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xE6111827),
+                      Color(0x99111827),
+                      Color(0x66111827),
                     ],
+                    stops: [0, 0.6, 1],
                   ),
+                ),
+              ),
 
-                  const SizedBox(height: AppConstants.spacingSm),
+              // Smooth transition to page background.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.transparent,
+                      AppColors.dashboardBackground,
+                    ],
+                    stops: [0, 0.72, 1],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
 
-                  const Text(
-                    'Manage your registered motorcycles.',
-                    style: TextStyle(
-                      color: AppColors.textOnDark,
-                      fontSize: AppConstants.fontSm,
-                      height: 1.5,
+        // ========================================
+        // HEADER CONTENT
+        // ========================================
+        SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppConstants.maxContentWidth,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppConstants.screenPadding,
+                  AppConstants.spacingLg,
+                  AppConstants.screenPadding,
+                  AppConstants.spacingXl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'YOUR PERSONAL GARAGE',
+                      style: TextStyle(
+                        color: AppColors.automotiveHighlight,
+                        fontSize: 9,
+                        letterSpacing: 1.1,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
 
-                  const SizedBox(height: AppConstants.spacingXs),
-                ],
+                    const SizedBox(height: AppConstants.spacingSm),
+
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'My Bike',
+                            style: TextStyle(
+                              color: AppColors.white,
+                              fontSize: AppConstants.fontGreeting,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                        ),
+
+                        ElevatedButton.icon(
+                          onPressed: _deletingVehicleId != null
+                              ? null
+                              : _addVehicle,
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(
+                              0,
+                              AppConstants.compactButtonHeight,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppConstants.spacingSmd,
+                            ),
+                          ),
+                          icon: const Icon(Icons.add_rounded, size: 19),
+                          label: const Text(
+                            'Add Bike',
+                            style: TextStyle(
+                              fontSize: AppConstants.fontSm,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: AppConstants.spacingSm),
+
+                    const Text(
+                      'Your garage, always within reach.',
+                      style: TextStyle(
+                        color: AppColors.textOnDark,
+                        fontSize: AppConstants.fontSm,
+                        height: 1.5,
+                      ),
+                    ),
+
+                    const SizedBox(height: AppConstants.spacingLg),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
