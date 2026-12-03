@@ -31,8 +31,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
+
   bool _isLoggingOut = false;
   bool _isNavigating = false;
+  bool _isConfirmingLogout = false;
 
   String? _errorMessage;
 
@@ -62,9 +64,9 @@ class _ProfilePageState extends State<ProfilePage> {
   // LOAD PROFILE
   // ========================================
 
-  Future<void> _loadProfile({bool showLoading = true}) async {
+  Future<bool> _loadProfile({bool showLoading = true}) async {
     if (_isLoadingRequest || _isLoggingOut) {
-      return;
+      return false;
     }
 
     setState(() {
@@ -80,25 +82,38 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final profile = await ProfileService.getProfile();
 
-      if (!mounted) return;
+      if (!mounted || _isLoggingOut) {
+        return false;
+      }
 
       setState(() {
         _profile = profile;
         _errorMessage = null;
       });
+
+      return true;
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted) {
+        return false;
+      }
 
       if (error.statusCode == 401) {
         await _signOut();
-        return;
+
+        return false;
       }
 
       _handleError(error.message);
+
+      return false;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) {
+        return false;
+      }
 
       _handleError('Unable to load your profile.');
+
+      return false;
     } finally {
       if (mounted) {
         setState(() {
@@ -110,17 +125,30 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // ========================================
+  // REFRESH PROFILE
+  // ========================================
+
+  Future<void> _refreshProfile() async {
+    await _loadProfile(showLoading: false);
+  }
+
+  // ========================================
   // EDIT PROFILE
   // ========================================
 
   Future<void> _openEditProfile({bool openPhotoPicker = false}) async {
     final profile = _profile;
 
-    if (profile == null || _isNavigating || _isLoggingOut) {
+    if (profile == null ||
+        _isNavigating ||
+        _isLoggingOut ||
+        _isConfirmingLogout) {
       return;
     }
 
-    _isNavigating = true;
+    setState(() {
+      _isNavigating = true;
+    });
 
     try {
       final result = await Navigator.push<bool>(
@@ -129,24 +157,38 @@ class _ProfilePageState extends State<ProfilePage> {
         MaterialPageRoute(
           builder: (_) => EditProfilePage(
             profile: profile,
+
             openPhotoPicker: openPhotoPicker,
           ),
         ),
       );
 
-      if (!mounted) return;
+      if (!mounted || _isLoggingOut) {
+        return;
+      }
 
-      // Refresh even when a partial update
-      // was saved before the user went back.
-      await _loadProfile(showLoading: false);
+      // Refresh even if some changes
+      // were saved before returning.
+      final refreshed = await _loadProfile(showLoading: false);
 
-      if (!mounted) return;
+      if (!mounted || _isLoggingOut) {
+        return;
+      }
 
-      if (result == true) {
+      if (result == true && refreshed) {
         _showMessage('Profile updated successfully.');
+      } else if (result == true) {
+        _showMessage(
+          'Changes saved. Please refresh '
+          'to view your latest profile.',
+        );
       }
     } finally {
-      _isNavigating = false;
+      if (mounted) {
+        setState(() {
+          _isNavigating = false;
+        });
+      }
     }
   }
 
@@ -155,11 +197,13 @@ class _ProfilePageState extends State<ProfilePage> {
   // ========================================
 
   Future<void> _openChangePassword() async {
-    if (_isNavigating || _isLoggingOut) {
+    if (_isNavigating || _isLoggingOut || _isConfirmingLogout) {
       return;
     }
 
-    _isNavigating = true;
+    setState(() {
+      _isNavigating = true;
+    });
 
     try {
       final result = await Navigator.push<bool>(
@@ -168,13 +212,19 @@ class _ProfilePageState extends State<ProfilePage> {
         MaterialPageRoute(builder: (_) => const ChangePasswordPage()),
       );
 
-      if (!mounted) return;
+      if (!mounted || _isLoggingOut) {
+        return;
+      }
 
       if (result == true) {
         _showMessage('Password updated successfully.');
       }
     } finally {
-      _isNavigating = false;
+      if (mounted) {
+        setState(() {
+          _isNavigating = false;
+        });
+      }
     }
   }
 
@@ -183,70 +233,122 @@ class _ProfilePageState extends State<ProfilePage> {
   // ========================================
 
   Future<void> _confirmLogout() async {
-    if (_isLoggingOut) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: AppColors.white,
-
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.modalRadius),
-          ),
-
-          icon: const Icon(
-            Icons.logout_rounded,
-            color: AppColors.error,
-            size: 38,
-          ),
-
-          title: const Text('Log Out?', textAlign: TextAlign.center),
-
-          content: const Text(
-            'Are you sure you want to log out '
-            'of your MotoTrack account?',
-            textAlign: TextAlign.center,
-          ),
-
-          actionsAlignment: MainAxisAlignment.center,
-
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
-
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: AppColors.white,
-                minimumSize: const Size(100, 40),
-              ),
-
-              child: const Text('Log Out'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted || confirmed != true) {
+    if (_isLoggingOut || _isConfirmingLogout || _isNavigating) {
       return;
     }
 
-    await _signOut();
+    setState(() {
+      _isConfirmingLogout = true;
+    });
+
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: AppColors.white,
+
+            surfaceTintColor: Colors.transparent,
+
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppConstants.modalRadius),
+            ),
+
+            icon: Container(
+              width: 56,
+              height: 56,
+
+              decoration: const BoxDecoration(
+                color: AppColors.errorSoft,
+                shape: BoxShape.circle,
+              ),
+
+              child: const Icon(
+                Icons.logout_rounded,
+                color: AppColors.error,
+                size: 30,
+              ),
+            ),
+
+            title: const Text(
+              'Log Out?',
+
+              textAlign: TextAlign.center,
+
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+                fontSize: AppConstants.fontXl,
+              ),
+            ),
+
+            content: const Text(
+              'Are you sure you want to log out '
+              'of your MotoTrack account?',
+
+              textAlign: TextAlign.center,
+
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppConstants.fontSm,
+                height: 1.6,
+              ),
+            ),
+
+            actionsAlignment: MainAxisAlignment.center,
+
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+
+                child: const Text(
+                  'Cancel',
+
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+
+                  foregroundColor: AppColors.white,
+
+                  minimumSize: const Size(
+                    100,
+                    AppConstants.compactButtonHeight,
+                  ),
+                ),
+
+                child: const Text('Log Out'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted || confirmed != true) {
+        return;
+      }
+
+      await _signOut();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isConfirmingLogout = false;
+        });
+      }
+    }
   }
 
   // ========================================
@@ -267,18 +369,17 @@ class _ProfilePageState extends State<ProfilePage> {
 
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginPage()),
+
         (_) => false,
       );
     } catch (_) {
       if (!mounted) return;
 
+      setState(() {
+        _isLoggingOut = false;
+      });
+
       _showMessage('Unable to log out. Please try again.', isError: true);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoggingOut = false;
-        });
-      }
     }
   }
 
@@ -318,18 +419,32 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.dashboardBackground,
-      body: _buildBody(),
+
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+
+        children: [
+          // ========================================
+          // AUTOMOTIVE HEADER
+          // ========================================
+          const ProfileHeader(),
+
+          // ========================================
+          // SCROLLABLE PROFILE CONTENT
+          // ========================================
+          Expanded(child: _buildBody()),
+        ],
+      ),
     );
   }
 
+  // ========================================
+  // PAGE BODY
+  // ========================================
+
   Widget _buildBody() {
     if (_isLoading && _profile == null) {
-      return const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
-          strokeWidth: 3,
-        ),
-      );
+      return _buildLoading();
     }
 
     final profile = _profile;
@@ -338,13 +453,25 @@ class _ProfilePageState extends State<ProfilePage> {
       return _buildError();
     }
 
+    final disableActions =
+        _isLoggingOut || _isNavigating || _isConfirmingLogout;
+
     return RefreshIndicator(
       color: AppColors.primary,
 
-      onRefresh: () => _loadProfile(showLoading: false),
+      backgroundColor: AppColors.white,
+
+      onRefresh: _refreshProfile,
 
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+
+        padding: const EdgeInsets.fromLTRB(
+          AppConstants.screenPadding,
+          AppConstants.spacingLg,
+          AppConstants.screenPadding,
+          AppConstants.spacingLg,
+        ),
 
         child: Center(
           child: ConstrainedBox(
@@ -356,62 +483,60 @@ class _ProfilePageState extends State<ProfilePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
 
               children: [
-                // ================================
-                // PROFILE HERO
-                // ================================
-                ProfileHeader(
+                // ====================================
+                // PROFILE IDENTITY CARD
+                // ====================================
+                ProfileIdentityCard(
                   profile: profile,
 
-                  onChangePhoto: () {
-                    _openEditProfile(openPhotoPicker: true);
-                  },
-                ),
-
-                // ================================
-                // PROFILE CONTENT
-                // ================================
-                Padding(
-                  padding: const EdgeInsets.all(AppConstants.screenPadding),
-
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-
-                    children: [
-                      ProfileInformation(
-                        profile: profile,
-
-                        onEdit: () {
+                  onEdit: disableActions
+                      ? null
+                      : () {
                           _openEditProfile();
                         },
-                      ),
 
-                      const SizedBox(height: AppConstants.sectionSpacing),
-
-                      const Text(
-                        'Account Settings',
-
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: AppConstants.fontLg,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-
-                      const SizedBox(height: AppConstants.spacingSmd),
-
-                      _buildAccountSettings(),
-
-                      const SizedBox(height: AppConstants.sectionSpacing),
-
-                      _buildLogoutButton(),
-
-                      const SizedBox(height: AppConstants.sectionSpacing),
-
-                      _buildBrandFooter(),
-                    ],
-                  ),
+                  onChangePhoto: disableActions
+                      ? null
+                      : () {
+                          _openEditProfile(openPhotoPicker: true);
+                        },
                 ),
+
+                const SizedBox(height: AppConstants.sectionSpacing),
+
+                // ====================================
+                // PERSONAL INFORMATION
+                // ====================================
+                _buildSectionTitle('Personal Information'),
+
+                const SizedBox(height: AppConstants.spacingSmd),
+
+                ProfileInformation(profile: profile),
+
+                const SizedBox(height: AppConstants.sectionSpacing),
+
+                // ====================================
+                // ACCOUNT SETTINGS
+                // ====================================
+                _buildSectionTitle('Account Settings'),
+
+                const SizedBox(height: AppConstants.spacingSmd),
+
+                _buildAccountSettings(disableActions: disableActions),
+
+                const SizedBox(height: AppConstants.sectionSpacing),
+
+                // ====================================
+                // LOGOUT BUTTON
+                // ====================================
+                _buildLogoutButton(disableActions: disableActions),
+
+                const SizedBox(height: AppConstants.spacingLg),
+
+                // ====================================
+                // FOOTER
+                // ====================================
+                _buildFooter(),
               ],
             ),
           ),
@@ -421,10 +546,27 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // ========================================
+  // SECTION TITLE
+  // ========================================
+
+  Widget _buildSectionTitle(String title) {
+    return Text(
+      title,
+
+      style: const TextStyle(
+        color: AppColors.textPrimary,
+        fontSize: AppConstants.fontLg,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.3,
+      ),
+    );
+  }
+
+  // ========================================
   // ACCOUNT SETTINGS
   // ========================================
 
-  Widget _buildAccountSettings() {
+  Widget _buildAccountSettings({required bool disableActions}) {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppConstants.cardPadding,
@@ -441,10 +583,10 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           ProfileMenuTile(
             icon: Icons.camera_alt_outlined,
-            title: 'Change Profile Photo',
-            subtitle: 'Update your profile picture',
 
-            onTap: _isLoggingOut
+            title: 'Change Profile Photo',
+
+            onTap: disableActions
                 ? null
                 : () {
                     _openEditProfile(openPhotoPicker: true);
@@ -455,10 +597,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
           ProfileMenuTile(
             icon: Icons.lock_outline_rounded,
-            title: 'Change Password',
-            subtitle: 'Keep your account secure',
 
-            onTap: _isLoggingOut ? null : _openChangePassword,
+            title: 'Change Password',
+
+            onTap: disableActions ? null : _openChangePassword,
           ),
         ],
       ),
@@ -469,9 +611,9 @@ class _ProfilePageState extends State<ProfilePage> {
   // LOGOUT BUTTON
   // ========================================
 
-  Widget _buildLogoutButton() {
+  Widget _buildLogoutButton({required bool disableActions}) {
     return TextButton.icon(
-      onPressed: _isLoggingOut ? null : _confirmLogout,
+      onPressed: disableActions ? null : _confirmLogout,
 
       icon: _isLoggingOut
           ? const SizedBox(
@@ -489,14 +631,17 @@ class _ProfilePageState extends State<ProfilePage> {
         _isLoggingOut ? 'Logging out...' : 'Log Out',
 
         style: const TextStyle(
-          fontSize: AppConstants.fontMd,
+          fontSize: AppConstants.fontSm,
           fontWeight: FontWeight.w600,
         ),
       ),
 
       style: TextButton.styleFrom(
         foregroundColor: AppColors.error,
+
         backgroundColor: AppColors.errorSoft,
+
+        disabledBackgroundColor: AppColors.errorSoft,
 
         minimumSize: const Size(double.infinity, AppConstants.buttonHeight),
 
@@ -508,64 +653,82 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // ========================================
-  // BRAND FOOTER
+  // SIMPLE FOOTER
   // ========================================
 
-  Widget _buildBrandFooter() {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-
-          children: [
-            Image.asset(
-              AppConstants.logoPrimary,
-              width: 30,
-              height: 30,
-              fit: BoxFit.contain,
-            ),
-
-            const SizedBox(width: AppConstants.spacingSm),
-
-            const Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Moto',
-
-                    style: TextStyle(color: AppColors.dark),
-                  ),
-
-                  TextSpan(
-                    text: 'Track',
-
-                    style: TextStyle(color: AppColors.primary),
-                  ),
-                ],
+  Widget _buildFooter() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingSm),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                AppConstants.logoPrimary,
+                width: 26,
+                height: 26,
+                fit: BoxFit.contain,
               ),
-
-              style: TextStyle(
-                fontSize: AppConstants.fontXl,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.5,
+              const SizedBox(width: AppConstants.spacingSm),
+              const Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Moto',
+                      style: TextStyle(color: AppColors.dark),
+                    ),
+                    TextSpan(
+                      text: 'Track',
+                      style: TextStyle(color: AppColors.primary),
+                    ),
+                  ],
+                ),
+                style: TextStyle(
+                  fontSize: AppConstants.fontLg,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                ),
               ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: AppConstants.spacingXs),
-
-        const Text(
-          'Your ride, our priority.',
-
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: AppConstants.fontXs,
+            ],
           ),
-        ),
+          const SizedBox(height: AppConstants.spacingXs),
+          const Text(
+            'Your ride, our priority.',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppConstants.fontXs,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-        const SizedBox(height: AppConstants.spacingMd),
-      ],
+  // ========================================
+  // LOADING STATE
+  // ========================================
+
+  Widget _buildLoading() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+
+        children: [
+          CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
+
+          SizedBox(height: AppConstants.spacingMd),
+
+          Text(
+            'Loading your profile...',
+
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppConstants.fontSm,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -575,7 +738,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildError() {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppConstants.spacingXl),
 
         child: Column(
@@ -584,7 +747,9 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             const Icon(
               Icons.cloud_off_rounded,
+
               color: AppColors.textSecondary,
+
               size: 48,
             ),
 
@@ -592,6 +757,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
             const Text(
               'Something went wrong',
+
+              textAlign: TextAlign.center,
 
               style: TextStyle(
                 color: AppColors.textPrimary,
@@ -610,18 +777,31 @@ class _ProfilePageState extends State<ProfilePage> {
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: AppConstants.fontSm,
+                height: 1.6,
               ),
             ),
 
             const SizedBox(height: AppConstants.spacingLg),
 
             ElevatedButton(
-              onPressed: _isLoadingRequest ? null : _loadProfile,
+              onPressed: _isLoadingRequest || _isLoggingOut
+                  ? null
+                  : () {
+                      _loadProfile();
+                    },
 
               child: const Text('Try Again'),
             ),
 
-            TextButton(onPressed: _confirmLogout, child: const Text('Log Out')),
+            TextButton(
+              onPressed: _isLoggingOut ? null : _confirmLogout,
+
+              child: const Text(
+                'Log Out',
+
+                style: TextStyle(color: AppColors.error),
+              ),
+            ),
           ],
         ),
       ),
