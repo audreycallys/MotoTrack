@@ -7,6 +7,9 @@ import '../../../core/network/api_service.dart';
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
 
+import '../../vehicles/pages/vehicle_form_page.dart';
+import '../../service_orders/pages/service_request_page.dart';
+import '../../payments/pages/invoice_list_page.dart';
 import '../../reminders/pages/reminder_page.dart';
 
 import '../models/dashboard_model.dart';
@@ -37,7 +40,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
-  bool _isOpeningReminders = false;
+  bool _isOpeningPage = false;
 
   String? _errorMessage;
 
@@ -128,6 +131,14 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     }
   }
 
+  void _showSuccess(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppColors.success),
+    );
+  }
+
   // ========================================
   // SESSION HANDLING
   // ========================================
@@ -150,13 +161,178 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
   }
 
   // ========================================
-  // REMINDER NAVIGATION
+  // ADD MOTORCYCLE
+  // ========================================
+
+  Future<void> _openAddBike() async {
+    if (_isOpeningPage) return;
+
+    _isOpeningPage = true;
+
+    try {
+      final result = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => VehicleFormPage()),
+      );
+
+      if (!mounted) return;
+
+      if (result == true) {
+        await _loadDashboard(showLoading: false);
+
+        if (!mounted) return;
+
+        _showSuccess('Motorcycle added successfully.');
+      }
+    } finally {
+      _isOpeningPage = false;
+    }
+  }
+
+  // ========================================
+  // NEW SERVICE REQUEST
+  // ========================================
+
+  Future<void> _openNewService() async {
+    final dashboard = _dashboard;
+
+    if (_isOpeningPage || dashboard == null) return;
+
+    // Customer must have at least one active motorcycle.
+    if (dashboard.vehicles.isEmpty) {
+      _isOpeningPage = true;
+
+      bool? shouldAddBike;
+
+      try {
+        shouldAddBike = await showDialog<bool>(
+          context: context,
+
+          builder: (dialogContext) {
+            return AlertDialog(
+              backgroundColor: AppColors.white,
+              surfaceTintColor: Colors.transparent,
+
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppConstants.modalRadius),
+              ),
+
+              icon: const Icon(
+                Icons.two_wheeler_outlined,
+                color: AppColors.primary,
+                size: 38,
+              ),
+
+              title: const Text(
+                'Add a Motorcycle',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: AppConstants.fontXl,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+
+              content: const Text(
+                'Please add a motorcycle before '
+                'submitting a service request.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: AppConstants.fontSm,
+                  height: 1.6,
+                ),
+              ),
+
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, false);
+                  },
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: const Text('Add Bike'),
+                ),
+              ],
+            );
+          },
+        );
+      } finally {
+        _isOpeningPage = false;
+      }
+
+      if (!mounted) return;
+
+      if (shouldAddBike == true) {
+        await _openAddBike();
+      }
+
+      return;
+    }
+
+    _isOpeningPage = true;
+
+    try {
+      final result = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ServiceRequestPage(vehicles: dashboard.vehicles),
+        ),
+      );
+
+      if (!mounted) return;
+
+      if (result == true) {
+        await _loadDashboard(showLoading: false);
+
+        if (!mounted) return;
+
+        _showSuccess('Service request submitted successfully.');
+      }
+    } finally {
+      _isOpeningPage = false;
+    }
+  }
+
+  // ========================================
+  // INVOICES
+  // ========================================
+
+  Future<void> _openInvoices() async {
+    if (_isOpeningPage) return;
+
+    _isOpeningPage = true;
+
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const InvoiceListPage()),
+      );
+
+      if (!mounted) return;
+
+      await _loadDashboard(showLoading: false);
+    } finally {
+      _isOpeningPage = false;
+    }
+  }
+
+  // ========================================
+  // MAINTENANCE REMINDERS
   // ========================================
 
   Future<void> _openReminders() async {
-    if (_isOpeningReminders) return;
+    if (_isOpeningPage) return;
 
-    _isOpeningReminders = true;
+    _isOpeningPage = true;
 
     try {
       await Navigator.push(
@@ -166,11 +342,9 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
       if (!mounted) return;
 
-      // Refresh dashboard after returning
-      // from maintenance reminders.
       await _loadDashboard(showLoading: false);
     } finally {
-      _isOpeningReminders = false;
+      _isOpeningPage = false;
     }
   }
 
@@ -225,7 +399,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
                 child: SizedBox(
                   width: double.infinity,
-
                   child: _buildDashboard(dashboard),
                 ),
               ),
@@ -252,7 +425,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-
         children: [
           // ====================================
           // HEADER & VEHICLE CARD
@@ -311,18 +483,9 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
                 // QUICK ACTIONS
                 // ==================================
                 HomeQuickActions(
-                  onVehiclesTap: () {
-                    widget.onNavigate(1);
-                  },
-
-                  onServiceTap: () {
-                    widget.onNavigate(2);
-                  },
-
-                  onHistoryTap: () {
-                    widget.onNavigate(3);
-                  },
-
+                  onNewServiceTap: _openNewService,
+                  onAddBikeTap: _openAddBike,
+                  onInvoicesTap: _openInvoices,
                   onReminderTap: _openReminders,
                 ),
 
@@ -356,7 +519,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     return const Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-
         children: [
           CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
 
@@ -364,7 +526,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
           Text(
             'Loading your dashboard...',
-
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: AppConstants.fontSm,
@@ -398,9 +559,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
             const Text(
               'Something went wrong',
-
               textAlign: TextAlign.center,
-
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: AppConstants.fontXl,
@@ -412,9 +571,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
             Text(
               _errorMessage ?? 'Unable to load your dashboard.',
-
               textAlign: TextAlign.center,
-
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 13,
@@ -426,7 +583,6 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
             ElevatedButton(
               onPressed: _loadDashboard,
-
               child: const Text('Try Again'),
             ),
           ],

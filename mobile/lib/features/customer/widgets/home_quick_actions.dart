@@ -4,16 +4,16 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 
 class HomeQuickActions extends StatelessWidget {
-  final VoidCallback onVehiclesTap;
-  final VoidCallback onServiceTap;
-  final VoidCallback onHistoryTap;
+  final VoidCallback onAddBikeTap;
+  final VoidCallback onNewServiceTap;
+  final VoidCallback onInvoicesTap;
   final VoidCallback onReminderTap;
 
   const HomeQuickActions({
     super.key,
-    required this.onVehiclesTap,
-    required this.onServiceTap,
-    required this.onHistoryTap,
+    required this.onAddBikeTap,
+    required this.onNewServiceTap,
+    required this.onInvoicesTap,
     required this.onReminderTap,
   });
 
@@ -56,25 +56,25 @@ class HomeQuickActions extends StatelessWidget {
             children: [
               Expanded(
                 child: _buildAction(
-                  icon: Icons.calendar_month_outlined,
-                  label: 'Service',
-                  onTap: onServiceTap,
+                  icon: Icons.post_add_rounded,
+                  label: 'New Service',
+                  onTap: onNewServiceTap,
                 ),
               ),
 
               Expanded(
                 child: _buildAction(
                   icon: Icons.two_wheeler_outlined,
-                  label: 'My Bike',
-                  onTap: onVehiclesTap,
+                  label: 'Add Bike',
+                  onTap: onAddBikeTap,
                 ),
               ),
 
               Expanded(
                 child: _buildAction(
-                  icon: Icons.history_rounded,
-                  label: 'History',
-                  onTap: onHistoryTap,
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Invoices',
+                  onTap: onInvoicesTap,
                 ),
               ),
 
@@ -103,6 +103,9 @@ class HomeQuickActions extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        splashColor: AppColors.primary.withValues(alpha: 0.08),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: 2,
