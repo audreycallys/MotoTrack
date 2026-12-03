@@ -47,12 +47,12 @@ class ServiceOrderService {
   static Future<void> createServiceOrder({
     required int vehicleId,
     required String complaint,
-    int? mileage,
+    required int mileage,
   }) async {
     await ApiService.post(_endpoint, {
       'vehicleId': vehicleId,
       'complaint': complaint.trim(),
-      if (mileage != null) 'mileage': mileage,
+      'mileage': mileage,
     });
   }
 
@@ -81,5 +81,15 @@ class ServiceOrderService {
     });
 
     return updates;
+  }
+
+  // APPROVE OR REJECT SERVICE ESTIMATE
+  static Future<void> submitEstimateDecision({
+    required int orderId,
+    required bool approved,
+  }) async {
+    await ApiService.patch('$_endpoint/$orderId/estimate-decision', {
+      'decision': approved ? 'approved' : 'rejected',
+    });
   }
 }

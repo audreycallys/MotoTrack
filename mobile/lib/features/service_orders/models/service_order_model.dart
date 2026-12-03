@@ -1,3 +1,5 @@
+import 'service_order_item_model.dart';
+
 class ServiceOrderModel {
   final int id;
   final int userId;
@@ -27,6 +29,8 @@ class ServiceOrderModel {
   final DateTime? handedOverAt;
   final DateTime? returnedAt;
 
+  final List<ServiceOrderItemModel> items;
+
   const ServiceOrderModel({
     required this.id,
     required this.userId,
@@ -49,9 +53,12 @@ class ServiceOrderModel {
     this.invoiceIssuedAt,
     this.handedOverAt,
     this.returnedAt,
+    this.items = const [],
   });
 
   factory ServiceOrderModel.fromJson(Map<String, dynamic> json) {
+    final itemData = json['items'] as List<dynamic>? ?? [];
+
     return ServiceOrderModel(
       id: json['id'] as int,
       userId: json['userId'] as int,
@@ -73,6 +80,7 @@ class ServiceOrderModel {
       invoiceNumber: json['invoiceNumber'] as String?,
 
       createdAt: DateTime.parse(json['createdAt'] as String),
+
       receivedAt: _parseDate(json['receivedAt']),
 
       estimatedCompletionAt: _parseDate(json['estimatedCompletionAt']),
@@ -80,9 +88,20 @@ class ServiceOrderModel {
       estimateApprovedAt: _parseDate(json['estimateApprovedAt']),
 
       completedAt: _parseDate(json['completedAt']),
+
       invoiceIssuedAt: _parseDate(json['invoiceIssuedAt']),
+
       handedOverAt: _parseDate(json['handedOverAt']),
+
       returnedAt: _parseDate(json['returnedAt']),
+
+      items: itemData
+          .map(
+            (item) => ServiceOrderItemModel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -97,6 +116,10 @@ class ServiceOrderModel {
 
     return DateTime.parse(value as String);
   }
+
+  // ========================================
+  // SERVICE STATUS
+  // ========================================
 
   bool get isActive {
     return const [
@@ -119,6 +142,38 @@ class ServiceOrderModel {
   bool get needsEstimateApproval {
     return status == 'awaiting_approval' && estimateStatus == 'pending';
   }
+
+  bool get hasEstimate {
+    return estimateStatus != 'draft' ||
+        estimatedTotal != null ||
+        finalTotal != null;
+  }
+
+  bool get isEstimateApproved => estimateStatus == 'approved';
+
+  bool get isEstimateRejected => estimateStatus == 'rejected';
+
+  // ========================================
+  // SERVICE ITEMS
+  // ========================================
+
+  List<ServiceOrderItemModel> get serviceItems {
+    return items.where((item) => item.isService).toList();
+  }
+
+  List<ServiceOrderItemModel> get partItems {
+    return items.where((item) => item.isPart).toList();
+  }
+
+  List<ServiceOrderItemModel> get otherItems {
+    return items.where((item) => !item.isService && !item.isPart).toList();
+  }
+
+  bool get hasItems => items.isNotEmpty;
+
+  // ========================================
+  // STATUS LABELS
+  // ========================================
 
   String get statusLabel {
     switch (status) {

@@ -71,7 +71,7 @@ class _ServiceRequestPageState extends State<ServiceRequestPage> {
       await ServiceOrderService.createServiceOrder(
         vehicleId: _selectedVehicleId!,
         complaint: _complaintController.text.trim(),
-        mileage: mileageText.isEmpty ? null : int.parse(mileageText),
+        mileage: int.parse(mileageText),
       );
 
       if (!mounted) return;
@@ -292,7 +292,7 @@ class _ServiceRequestPageState extends State<ServiceRequestPage> {
           ),
           validator: (value) {
             if (value == null || value.trim().isEmpty) {
-              return null;
+              return 'Mileage is required';
             }
 
             final mileage = int.tryParse(value.trim());
@@ -321,14 +321,25 @@ class _ServiceRequestPageState extends State<ServiceRequestPage> {
           enabled: !_isSubmitting,
           minLines: 5,
           maxLines: 7,
+          maxLength: 1000,
           textCapitalization: TextCapitalization.sentences,
           decoration: const InputDecoration(
             hintText: 'Describe your motorcycle issues or maintenance needs...',
             alignLabelWithHint: true,
           ),
           validator: (value) {
-            if (value == null || value.trim().isEmpty) {
+            final complaint = value?.trim() ?? '';
+
+            if (complaint.isEmpty) {
               return 'Please enter your complaint';
+            }
+
+            if (complaint.length < 5) {
+              return 'Complaint must be at least 5 characters';
+            }
+
+            if (complaint.length > 1000) {
+              return 'Complaint must not exceed 1000 characters';
             }
 
             return null;

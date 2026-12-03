@@ -18,6 +18,7 @@ import '../widgets/service_status_badge.dart';
 import '../widgets/service_timeline.dart';
 import '../widgets/service_photo.dart';
 import '../widgets/service_progress_updates.dart';
+import '../widgets/service_estimate_card.dart';
 
 class ServiceDetailPage extends StatefulWidget {
   final int orderId;
@@ -36,6 +37,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
+  bool _isSubmittingDecision = false;
+  bool _decisionNeedsRefresh = false;
 
   String? _errorMessage;
   String? _updatesError;
@@ -80,10 +83,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
       setState(() {
         _order = order;
+        _decisionNeedsRefresh = false;
       });
 
       // Load progress updates independently.
-      // Detail remains available if updates fail.
       try {
         final updates = await ServiceOrderService.getServiceUpdates(
           widget.orderId,
@@ -136,6 +139,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     }
   }
 
+  // ========================================
+  // SESSION HANDLING
+  // ========================================
+
   Future<void> _handleExpiredSession() async {
     try {
       await AuthService.logout();
@@ -159,10 +166,17 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         _errorMessage = message;
       });
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: AppColors.error),
-      );
+      _showMessage(message, isError: true);
     }
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.error : AppColors.success,
+      ),
+    );
   }
 
   bool _hasText(String? value) {
@@ -174,35 +188,201 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   }
 
   // ========================================
+  // CONFIRM ESTIMATE DECISION
+  // ========================================
+
+  Future<void> _confirmEstimateDecision(bool approved) async {
+    final order = _order;
+
+    if (order == null ||
+        !order.needsEstimateApproval ||
+        _isSubmittingDecision ||
+        _isLoadingRequest ||
+        _decisionNeedsRefresh) {
+      return;
+    }
+
+    if (approved && order.estimatedTotal == null) {
+      return;
+    }
+
+    final color = approved ? AppColors.primary : AppColors.error;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.white,
+
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.modalRadius),
+          ),
+
+          icon: Icon(
+            approved
+                ? Icons.check_circle_outline_rounded
+                : Icons.cancel_outlined,
+            color: color,
+            size: 42,
+          ),
+
+          title: Text(
+            approved ? 'Approve Estimate?' : 'Reject Estimate?',
+            textAlign: TextAlign.center,
+          ),
+
+          content: Text(
+            approved
+                ? 'Do you agree with the estimated '
+                      'service cost of '
+                      '${_currencyFormat.format(order.estimatedTotal)}? '
+                      'The workshop can proceed after '
+                      'your approval.'
+                : 'Are you sure you want to reject '
+                      'this service estimate? The workshop '
+                      'will review your decision.',
+            textAlign: TextAlign.center,
+          ),
+
+          actionsAlignment: MainAxisAlignment.center,
+
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: color,
+                minimumSize: const Size(100, AppConstants.compactButtonHeight),
+              ),
+              child: Text(approved ? 'Approve' : 'Reject'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || confirmed != true) return;
+
+    await _submitEstimateDecision(approved);
+  }
+
+  // ========================================
+  // SUBMIT ESTIMATE DECISION
+  // ========================================
+
+  Future<void> _submitEstimateDecision(bool approved) async {
+    final order = _order;
+
+    if (order == null ||
+        !order.needsEstimateApproval ||
+        _isSubmittingDecision ||
+        _isLoadingRequest ||
+        _decisionNeedsRefresh) {
+      return;
+    }
+
+    if (approved && order.estimatedTotal == null) {
+      return;
+    }
+
+    setState(() {
+      _isSubmittingDecision = true;
+      _decisionNeedsRefresh = true;
+    });
+
+    try {
+      await ServiceOrderService.submitEstimateDecision(
+        orderId: order.id,
+        approved: approved,
+      );
+
+      if (!mounted) return;
+
+      _showMessage(
+        approved
+            ? 'Service estimate approved successfully.'
+            : 'Service estimate rejected successfully.',
+      );
+
+      await _loadDetail(showLoading: false);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.statusCode == 401) {
+        await _handleExpiredSession();
+        return;
+      }
+
+      _showMessage(error.message, isError: true);
+
+      await _loadDetail(showLoading: false);
+    } catch (_) {
+      if (!mounted) return;
+
+      _showMessage(
+        'Unable to confirm your decision. '
+        'Please refresh the service status.',
+        isError: true,
+      );
+
+      await _loadDetail(showLoading: false);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmittingDecision = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
   // MAIN UI
   // ========================================
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.dashboardBackground,
-      appBar: AppBar(
-        title: Text('Service #${widget.orderId}'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh service details',
-            onPressed: _isLoadingRequest
-                ? null
-                : () => _loadDetail(showLoading: false),
-            icon: _isLoadingRequest
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      color: AppColors.white,
-                      strokeWidth: 2,
-                    ),
-                  )
-                : const Icon(Icons.refresh_rounded),
-          ),
-        ],
+    return PopScope(
+      canPop: !_isSubmittingDecision,
+      child: Scaffold(
+        backgroundColor: AppColors.dashboardBackground,
+
+        appBar: AppBar(
+          title: Text('Service #${widget.orderId}'),
+          actions: [
+            IconButton(
+              tooltip: 'Refresh service details',
+
+              onPressed: _isLoadingRequest || _isSubmittingDecision
+                  ? null
+                  : () => _loadDetail(showLoading: false),
+
+              icon: _isLoadingRequest
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        color: AppColors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
+
+        body: _buildBody(),
       ),
-      body: _buildBody(),
     );
   }
 
@@ -221,39 +401,36 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
     return RefreshIndicator(
       color: AppColors.primary,
-      onRefresh: () => _loadDetail(showLoading: false),
+
+      onRefresh: () async {
+        if (_isSubmittingDecision) return;
+
+        await _loadDetail(showLoading: false);
+      },
+
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+
         padding: const EdgeInsets.all(AppConstants.screenPadding),
+
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               maxWidth: AppConstants.maxContentWidth,
             ),
+
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+
               children: [
+                // ====================================
                 // SERVICE SUMMARY
+                // ====================================
                 _buildSummary(order),
 
-                _sectionSpacing(),
-
-                // SERVICE PROGRESS
-                _buildSectionTitle('Service Progress'),
-
-                _titleSpacing(),
-
-                ServiceTimeline(order: order),
-
-                _sectionSpacing(),
-
-                // REQUEST INFORMATION
-                _buildSection(
-                  title: 'Request Information',
-                  child: _buildRequestInformation(order),
-                ),
-
+                // ====================================
                 // INSPECTION REPORT
+                // ====================================
                 if (_hasText(order.inspectionNotes) ||
                     _hasText(order.inspectionImageUrl)) ...[
                   _sectionSpacing(),
@@ -264,21 +441,76 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   ),
                 ],
 
-                // SERVICE ESTIMATE
-                if (order.estimatedTotal != null ||
-                    order.estimatedCompletionAt != null ||
-                    order.finalTotal != null) ...[
+                // ====================================
+                // DETAILED SERVICE ESTIMATE
+                // ====================================
+                if (order.hasEstimate ||
+                    order.hasItems ||
+                    order.estimatedCompletionAt != null) ...[
                   _sectionSpacing(),
 
-                  _buildSection(
-                    title: 'Service Cost',
-                    child: _buildServiceCost(order),
+                  ServiceEstimateCard(
+                    order: order,
+
+                    isSubmitting: _isSubmittingDecision,
+
+                    actionsEnabled:
+                        !_isLoadingRequest &&
+                        !_isSubmittingDecision &&
+                        !_decisionNeedsRefresh,
+
+                    onApprove: () {
+                      _confirmEstimateDecision(true);
+                    },
+
+                    onReject: () {
+                      _confirmEstimateDecision(false);
+                    },
                   ),
+
+                  if (_decisionNeedsRefresh && !_isSubmittingDecision)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppConstants.spacingSm,
+                      ),
+                      child: TextButton.icon(
+                        onPressed: _isLoadingRequest
+                            ? null
+                            : () => _loadDetail(showLoading: false),
+
+                        icon: const Icon(Icons.refresh_rounded),
+
+                        label: const Text('Refresh estimate status'),
+                      ),
+                    ),
                 ],
 
+                // ====================================
+                // SERVICE PROGRESS
+                // ====================================
                 _sectionSpacing(),
 
-                // WORKSHOP PROGRESS
+                _buildSectionTitle('Service Progress'),
+
+                _titleSpacing(),
+
+                ServiceTimeline(order: order),
+
+                // ====================================
+                // REQUEST INFORMATION
+                // ====================================
+                _sectionSpacing(),
+
+                _buildSection(
+                  title: 'Request Information',
+                  child: _buildRequestInformation(order),
+                ),
+
+                // ====================================
+                // PROGRESS UPDATES
+                // ====================================
+                _sectionSpacing(),
+
                 _buildSectionTitle('Progress Updates'),
 
                 _titleSpacing(),
@@ -297,7 +529,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 else
                   ServiceProgressUpdates(updates: _updates),
 
-                // FINAL NOTES
+                // ====================================
+                // FINAL SERVICE NOTES
+                // ====================================
                 if (_hasText(order.finalNotes)) ...[
                   _sectionSpacing(),
 
@@ -314,7 +548,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   ),
                 ],
 
-                // HANDOVER INFORMATION
+                // ====================================
+                // VEHICLE HANDOVER
+                // ====================================
                 if (order.handedOverAt != null) ...[
                   _sectionSpacing(),
 
@@ -343,9 +579,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   Widget _buildSummary(ServiceOrderModel order) {
     return Container(
       padding: const EdgeInsets.all(AppConstants.cardPadding),
+
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+
         boxShadow: [
           BoxShadow(
             color: AppColors.dark.withValues(alpha: 0.045),
@@ -354,18 +592,23 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           ),
         ],
       ),
+
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+
         children: [
           Row(
             children: [
               Container(
                 width: 46,
                 height: 46,
+
                 decoration: BoxDecoration(
                   color: AppColors.primarySoft,
+
                   borderRadius: BorderRadius.circular(AppConstants.iconRadius),
                 ),
+
                 child: const Icon(
                   Icons.build_rounded,
                   color: AppColors.primary,
@@ -378,9 +621,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+
                   children: [
                     Text(
                       'Service #${order.id}',
+
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: AppConstants.fontXl,
@@ -394,6 +639,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       DateFormat(
                         'dd MMM yyyy',
                       ).format(order.createdAt.toLocal()),
+
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: AppConstants.fontXs,
@@ -418,17 +664,23 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               Container(
                 width: 105,
                 height: 90,
+
                 padding: const EdgeInsets.all(AppConstants.spacingSm),
+
                 decoration: BoxDecoration(
                   gradient: AppColors.vehicleGradient,
+
                   borderRadius: BorderRadius.circular(
                     AppConstants.buttonRadius,
                   ),
                 ),
+
                 child: Image.asset(
                   AppConstants.motorcycleImage,
                   fit: BoxFit.contain,
+
                   semanticLabel: 'Illustrative motorcycle image',
+
                   errorBuilder: (_, __, ___) {
                     return const Icon(
                       Icons.two_wheeler_rounded,
@@ -444,9 +696,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+
                   children: [
                     Text(
                       widget.vehicle?.fullName ?? 'Vehicle #${order.vehicleId}',
+
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: AppConstants.fontLg,
@@ -461,6 +715,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       Text(
                         '${widget.vehicle!.plateNumber}'
                         ' · ${widget.vehicle!.year}',
+
                         style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: AppConstants.fontSm,
@@ -480,6 +735,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       ),
     );
   }
+
+  // ========================================
+  // CURRENT SERVICE STATUS
+  // ========================================
 
   Widget _buildCurrentStatus(ServiceOrderModel order) {
     final color = ServiceStatusBadge.getStatusColor(order);
@@ -516,6 +775,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         } else if (order.estimateStatus == 'rejected') {
           title = 'Estimate rejected';
           subtitle = 'Awaiting workshop follow-up.';
+          icon = Icons.cancel_outlined;
         } else {
           title = 'Estimate available';
           subtitle = 'Your service estimate requires approval.';
@@ -560,10 +820,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
     return Container(
       padding: const EdgeInsets.all(AppConstants.spacingSmd),
+
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
+
         borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
       ),
+
       child: Row(
         children: [
           Icon(icon, color: color, size: 24),
@@ -573,9 +836,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+
               children: [
                 Text(
                   title,
+
                   style: const TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: AppConstants.fontSm,
@@ -587,6 +852,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
                 Text(
                   subtitle,
+
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: AppConstants.fontXs,
@@ -608,6 +874,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   Widget _buildRequestInformation(ServiceOrderModel order) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+
       children: [
         _buildInformation('Submitted Date', _formatDate(order.createdAt)),
 
@@ -615,6 +882,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
         _buildInformation(
           'Current Mileage',
+
           order.mileage == null
               ? 'Not provided'
               : '${NumberFormat.decimalPattern('id_ID').format(order.mileage)} km',
@@ -634,6 +902,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   Widget _buildInspectionReport(ServiceOrderModel order) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+
       children: [
         if (_hasText(order.inspectionImageUrl))
           ServicePhoto(
@@ -647,78 +916,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
         if (_hasText(order.inspectionNotes))
           _buildInformation('Inspection Notes', order.inspectionNotes!),
-      ],
-    );
-  }
-
-  // ========================================
-  // SERVICE COST
-  // ========================================
-
-  Widget _buildServiceCost(ServiceOrderModel order) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (order.estimatedTotal != null)
-          _buildCostRow(
-            'Estimated Total',
-            _currencyFormat.format(order.estimatedTotal),
-          ),
-
-        if (order.estimatedCompletionAt != null) ...[
-          const SizedBox(height: AppConstants.spacingMd),
-
-          _buildInformation(
-            'Estimated Completion',
-            _formatDate(order.estimatedCompletionAt!),
-          ),
-        ],
-
-        if (order.finalTotal != null) ...[
-          const SizedBox(height: AppConstants.spacingMd),
-
-          const Divider(color: AppColors.subtleBorder),
-
-          const SizedBox(height: AppConstants.spacingSm),
-
-          _buildCostRow(
-            'Final Total',
-            _currencyFormat.format(order.finalTotal),
-            highlighted: true,
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildCostRow(
-    String label,
-    String amount, {
-    bool highlighted = false,
-  }) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: AppConstants.fontSm,
-            ),
-          ),
-        ),
-
-        Flexible(
-          child: Text(
-            amount,
-            textAlign: TextAlign.end,
-            style: TextStyle(
-              color: highlighted ? AppColors.primary : AppColors.textPrimary,
-              fontSize: highlighted ? AppConstants.fontXl : AppConstants.fontMd,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -738,6 +935,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
+
       style: const TextStyle(
         color: AppColors.textPrimary,
         fontSize: AppConstants.fontLg,
@@ -750,6 +948,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   Widget _buildSection({required String title, required Widget child}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+
       children: [
         _buildSectionTitle(title),
 
@@ -757,10 +956,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
         Container(
           padding: const EdgeInsets.all(AppConstants.cardPadding),
+
           decoration: BoxDecoration(
             color: AppColors.white,
+
             borderRadius: BorderRadius.circular(AppConstants.cardRadius),
           ),
+
           child: child,
         ),
       ],
@@ -770,9 +972,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   Widget _buildInformation(String label, String value) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+
       children: [
         Text(
           label,
+
           style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: AppConstants.fontXs,
@@ -783,6 +987,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
         Text(
           value,
+
           style: const TextStyle(
             color: AppColors.textPrimary,
             fontSize: AppConstants.fontSm,
@@ -795,16 +1000,19 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   }
 
   // ========================================
-  // ERROR STATES
+  // PROGRESS UPDATES ERROR
   // ========================================
 
   Widget _buildUpdatesError() {
     return Container(
       padding: const EdgeInsets.all(AppConstants.cardPadding),
+
       decoration: BoxDecoration(
         color: AppColors.white,
+
         borderRadius: BorderRadius.circular(AppConstants.cardRadius),
       ),
+
       child: Column(
         children: [
           const Icon(
@@ -817,7 +1025,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
           Text(
             _updatesError ?? 'Unable to load progress updates.',
+
             textAlign: TextAlign.center,
+
             style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: AppConstants.fontSm,
@@ -825,9 +1035,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           ),
 
           TextButton(
-            onPressed: _isLoadingRequest
+            onPressed: _isLoadingRequest || _isSubmittingDecision
                 ? null
                 : () => _loadDetail(showLoading: false),
+
             child: const Text('Try Again'),
           ),
         ],
@@ -835,12 +1046,18 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
   }
 
+  // ========================================
+  // MAIN ERROR STATE
+  // ========================================
+
   Widget _buildError() {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppConstants.spacingXl),
+
         child: Column(
           mainAxisSize: MainAxisSize.min,
+
           children: [
             const Icon(
               Icons.cloud_off_rounded,
@@ -852,17 +1069,21 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
             Text(
               _errorMessage ?? 'Unable to load service details.',
+
               textAlign: TextAlign.center,
+
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: AppConstants.fontSm,
+                height: 1.6,
               ),
             ),
 
             const SizedBox(height: AppConstants.spacingLg),
 
             ElevatedButton(
-              onPressed: _loadDetail,
+              onPressed: _isLoadingRequest ? null : _loadDetail,
+
               child: const Text('Try Again'),
             ),
           ],
