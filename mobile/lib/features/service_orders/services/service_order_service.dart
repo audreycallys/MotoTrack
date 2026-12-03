@@ -1,6 +1,7 @@
 import '../../../core/network/api_service.dart';
 
 import '../models/service_order_model.dart';
+import '../models/service_update_model.dart';
 
 class ServiceOrderService {
   ServiceOrderService._();
@@ -53,5 +54,32 @@ class ServiceOrderService {
       'complaint': complaint.trim(),
       if (mileage != null) 'mileage': mileage,
     });
+  }
+
+  // GET SERVICE PROGRESS UPDATES
+  static Future<List<ServiceUpdateModel>> getServiceUpdates(int orderId) async {
+    final response = await ApiService.get('$_endpoint/$orderId/updates');
+
+    final data = response['data'] as List<dynamic>;
+
+    final updates = data
+        .map(
+          (item) => ServiceUpdateModel.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
+
+    updates.sort((a, b) {
+      final dateComparison = b.createdAt.compareTo(a.createdAt);
+
+      if (dateComparison != 0) {
+        return dateComparison;
+      }
+
+      return b.id.compareTo(a.id);
+    });
+
+    return updates;
   }
 }
