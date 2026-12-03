@@ -1,8 +1,8 @@
 import { Request, Response } from "express";
-import { and, eq } from "drizzle-orm";
-import PDFDocument from "pdfkit";
+import { and, asc, eq } from "drizzle-orm";
 
 import { db } from "../../config/db";
+
 import {
   paymentsTable,
   serviceOrdersTable,
@@ -11,16 +11,16 @@ import {
   vehiclesTable,
   usersTable,
 } from "../../config/schema";
+
 import { invoiceOrderIdSchema } from "../../validations/payments/invoice.validation";
 
-const rupiah = (value: string | number) =>
-  `Rp ${Number(value).toLocaleString("id-ID", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+import { generateInvoicePdf } from "../../utils/invoice-pdf.util";
 
 class InvoiceController {
+  // ========================================
   // ADMIN - ISSUE INVOICE
+  // ========================================
+
   issueInvoice = async (req: Request, res: Response) => {
     const parsed = invoiceOrderIdSchema.safeParse(req.params);
 
@@ -40,11 +40,17 @@ class InvoiceController {
           .for("update");
 
         if (!order) {
-          return { code: 404, message: "Service order not found" };
+          return {
+            code: 404,
+            message: "Service order not found",
+          };
         }
 
         if (!["completed", "handed_over"].includes(order.status)) {
-          return { code: 400, message: "Service is not completed" };
+          return {
+            code: 400,
+            message: "Service is not completed",
+          };
         }
 
         const [paid] = await tx
@@ -59,15 +65,25 @@ class InvoiceController {
           .limit(1);
 
         if (!paid) {
-          return { code: 400, message: "Payment is not completed" };
+          return {
+            code: 400,
+            message: "Payment is not completed",
+          };
         }
 
         if (order.finalTotal === null || paid.amount !== order.finalTotal) {
-          return { code: 409, message: "Payment amount mismatch" };
+          return {
+            code: 409,
+            message: "Payment amount mismatch",
+          };
         }
 
         if (order.invoiceNumber) {
-          return { code: 200, message: "Invoice already issued", data: order };
+          return {
+            code: 200,
+            message: "Invoice already issued",
+            data: order,
+          };
         }
 
         const invoiceNumber = `MT-INV-${String(order.id).padStart(6, "0")}`;
@@ -87,7 +103,10 @@ class InvoiceController {
           .returning();
 
         if (!updated) {
-          return { code: 409, message: "Order status changed" };
+          return {
+            code: 409,
+            message: "Order status changed",
+          };
         }
 
         return {
@@ -99,11 +118,14 @@ class InvoiceController {
 
       return res.status(result.code).json({
         success: result.code === 200 || result.code === 201,
+
         message: result.message,
+
         ...("data" in result ? { data: result.data } : {}),
       });
     } catch (error) {
       console.error("Issue invoice error:", error);
+
       return res.status(500).json({
         success: false,
         message: "Internal server error",
@@ -111,7 +133,10 @@ class InvoiceController {
     }
   };
 
+  // ========================================
   // CUSTOMER - DOWNLOAD OWN INVOICE
+  // ========================================
+
   downloadInvoice = async (req: Request, res: Response) => {
     if (!req.user) {
       return res.status(401).json({
@@ -130,6 +155,10 @@ class InvoiceController {
     }
 
     try {
+      // ========================================
+      // VERIFY SERVICE ORDER OWNERSHIP
+      // ========================================
+
       const [order] = await db
         .select()
         .from(serviceOrdersTable)
@@ -148,12 +177,20 @@ class InvoiceController {
         });
       }
 
+      // ========================================
+      // VERIFY INVOICE
+      // ========================================
+
       if (!order.invoiceNumber || !order.invoiceIssuedAt) {
         return res.status(400).json({
           success: false,
           message: "Invoice has not been issued",
         });
       }
+
+      // ========================================
+      // VERIFY PAYMENT
+      // ========================================
 
       const [payment] = await db
         .select()
@@ -166,18 +203,33 @@ class InvoiceController {
         )
         .limit(1);
 
-      if (!payment || order.finalTotal !== payment.amount) {
+      if (
+        !payment ||
+        order.finalTotal === null ||
+        order.finalTotal !== payment.amount
+      ) {
         return res.status(409).json({
           success: false,
           message: "Valid payment not found",
         });
       }
 
+      // ========================================
+      // GET CUSTOMER INFORMATION
+      // ========================================
+
       const [customer] = await db
-        .select()
+        .select({
+          name: usersTable.name,
+          email: usersTable.email,
+        })
         .from(usersTable)
         .where(eq(usersTable.id, order.userId))
         .limit(1);
+
+      // ========================================
+      // GET VEHICLE INFORMATION
+      // ========================================
 
       const [vehicle] = await db
         .select()
@@ -185,93 +237,76 @@ class InvoiceController {
         .where(eq(vehiclesTable.id, order.vehicleId))
         .limit(1);
 
+      // ========================================
+      // GET SERVICE ITEMS
+      // ========================================
+
       const items = await db
         .select()
         .from(serviceOrderItemsTable)
-        .where(eq(serviceOrderItemsTable.serviceOrderId, order.id));
+        .where(eq(serviceOrderItemsTable.serviceOrderId, order.id))
+        .orderBy(asc(serviceOrderItemsTable.id));
 
-      const doc = new PDFDocument({
-        size: "A4",
-        margin: 50,
+      // ========================================
+      // GENERATE PROFESSIONAL PDF
+      // ========================================
+
+      const pdf = await generateInvoicePdf({
+        invoiceNumber: order.invoiceNumber,
+
+        invoiceIssuedAt: order.invoiceIssuedAt,
+
+        serviceOrderId: order.id,
+
+        customerName: customer?.name ?? "-",
+
+        customerEmail: customer?.email ?? "-",
+
+        vehicleBrand: vehicle?.brand ?? "-",
+
+        vehicleModel: vehicle?.model ?? "-",
+
+        plateNumber: vehicle?.plateNumber ?? "-",
+
+        mileage: order.mileage,
+
+        paymentMethod: payment.method,
+
+        paymentStatus: payment.status,
+
+        items: items.map((item) => ({
+          name: item.name,
+
+          itemType: item.itemType,
+
+          quantity: item.quantity,
+
+          unitPrice: item.unitPrice,
+
+          subtotal: item.subtotal,
+        })),
+
+        finalTotal: order.finalTotal,
+
+        finalNotes: order.finalNotes,
       });
 
-      doc.on("error", (error) => {
-        console.error("PDF generation error:", error);
-        if (!res.headersSent) {
-          res.status(500).end("PDF generation failed");
-        } else {
-          res.destroy(error);
-        }
-      });
+      // ========================================
+      // RETURN PDF
+      // ========================================
 
       res.setHeader("Content-Type", "application/pdf");
+
       res.setHeader(
         "Content-Disposition",
         `attachment; filename="${order.invoiceNumber}.pdf"`,
       );
 
-      doc.pipe(res);
+      res.setHeader("Content-Length", pdf.length);
 
-      doc.fontSize(22).font("Helvetica-Bold").text("MOTOTRACK");
-      doc
-        .fontSize(11)
-        .font("Helvetica")
-        .text("Motorcycle Workshop Service Invoice");
+      res.setHeader("Cache-Control", "private, no-store");
 
-      doc.moveDown();
-      doc.fontSize(16).font("Helvetica-Bold").text("INVOICE");
-      doc.fontSize(10).font("Helvetica");
-
-      doc.text(`Invoice Number: ${order.invoiceNumber}`);
-      doc.text(
-        `Issue Date: ${order.invoiceIssuedAt.toLocaleDateString("id-ID")}`,
-      );
-      doc.text(`Service Order: #${order.id}`);
-      doc.text(`Customer: ${customer?.name ?? "-"}`);
-      doc.text(`Email: ${customer?.email ?? "-"}`);
-      doc.text(`Vehicle: ${vehicle?.brand ?? "-"} ${vehicle?.model ?? "-"}`);
-      doc.text(`Plate Number: ${vehicle?.plateNumber ?? "-"}`);
-      doc.text(`Mileage: ${order.mileage ?? "-"} km`);
-      doc.text(`Payment Method: ${payment.method.toUpperCase()}`);
-      doc.text(`Payment Status: PAID`);
-
-      doc.moveDown();
-      doc.font("Helvetica-Bold").fontSize(12).text("Service Details");
-      doc.moveDown(0.5);
-
-      doc.font("Helvetica").fontSize(10);
-
-      if (items.length === 0) {
-        doc.text("No detailed service items recorded.");
-      } else {
-        for (const item of items) {
-          doc.text(`${item.name} (${item.itemType})`);
-          doc.text(
-            `${item.quantity} x ${rupiah(item.unitPrice)} = ${rupiah(item.subtotal)}`,
-            { indent: 15 },
-          );
-          doc.moveDown(0.4);
-        }
-      }
-
-      doc.moveDown();
-      doc
-        .font("Helvetica-Bold")
-        .fontSize(12)
-        .text(`FINAL TOTAL: ${rupiah(order.finalTotal!)}`);
-
-      doc.moveDown();
-      doc
-        .font("Helvetica")
-        .fontSize(10)
-        .text(`Final Notes: ${order.finalNotes ?? "-"}`);
-
-      doc.moveDown(2);
-      doc.fontSize(9).text("Thank you for choosing MotoTrack.", {
-        align: "center",
-      });
-
-      doc.end();
+      return res.status(200).send(pdf);
     } catch (error) {
       console.error("Download invoice error:", error);
 
@@ -286,7 +321,10 @@ class InvoiceController {
     }
   };
 
+  // ========================================
   // ADMIN - HAND OVER VEHICLE
+  // ========================================
+
   handOverVehicle = async (req: Request, res: Response) => {
     if (!req.user) {
       return res.status(401).json({
@@ -313,19 +351,31 @@ class InvoiceController {
           .for("update");
 
         if (!order) {
-          return { code: 404, message: "Service order not found" };
+          return {
+            code: 404,
+            message: "Service order not found",
+          };
         }
 
         if (order.status === "handed_over") {
-          return { code: 409, message: "Vehicle already handed over" };
+          return {
+            code: 409,
+            message: "Vehicle already handed over",
+          };
         }
 
         if (order.status !== "completed") {
-          return { code: 400, message: "Service is not completed" };
+          return {
+            code: 400,
+            message: "Service is not completed",
+          };
         }
 
         if (!order.invoiceNumber || !order.invoiceIssuedAt) {
-          return { code: 400, message: "Issue invoice first" };
+          return {
+            code: 400,
+            message: "Issue invoice first",
+          };
         }
 
         const [payment] = await tx
@@ -344,7 +394,10 @@ class InvoiceController {
           order.finalTotal === null ||
           payment.amount !== order.finalTotal
         ) {
-          return { code: 400, message: "Valid payment required" };
+          return {
+            code: 400,
+            message: "Valid payment required",
+          };
         }
 
         const [updated] = await tx
@@ -362,30 +415,40 @@ class InvoiceController {
           .returning();
 
         if (!updated) {
-          return { code: 409, message: "Order status changed" };
+          return {
+            code: 409,
+            message: "Order status changed",
+          };
         }
 
         await tx.insert(serviceUpdatesTable).values({
           serviceOrderId: order.id,
+
           updatedBy: req.user!.id,
+
           status: "handed_over",
+
           notes: "Vehicle handed over to customer",
         });
 
         return {
           code: 200,
           message: "Vehicle handed over successfully",
+
           data: updated,
         };
       });
 
       return res.status(result.code).json({
         success: result.code === 200 && "data" in result,
+
         message: result.message,
+
         ...("data" in result ? { data: result.data } : {}),
       });
     } catch (error) {
       console.error("Hand over vehicle error:", error);
+
       return res.status(500).json({
         success: false,
         message: "Internal server error",
