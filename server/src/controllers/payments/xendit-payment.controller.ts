@@ -1,10 +1,12 @@
 import { Request, Response } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 
 import { db } from "../../config/db";
 import { paymentsTable, serviceOrdersTable } from "../../config/schema";
+
 import { xenditConfig } from "../../config/xendit";
+
 import { createXenditPaymentSchema } from "../../validations/payments/xendit.validation";
 
 type XenditSession = {
@@ -15,6 +17,7 @@ type XenditSession = {
 };
 
 class XenditPaymentController {
+  // CUSTOMER - CREATE XENDIT PAYMENT
   createPayment = async (req: Request, res: Response) => {
     if (!req.user) {
       return res.status(401).json({
@@ -46,6 +49,10 @@ class XenditPaymentController {
     const { serviceOrderId } = validation.data;
 
     try {
+      // ========================================
+      // VALIDATE ORDER AND CREATE PAYMENT
+      // ========================================
+
       const result = await db.transaction(async (tx) => {
         const [order] = await tx
           .select()
@@ -85,20 +92,48 @@ class XenditPaymentController {
           .from(paymentsTable)
           .where(eq(paymentsTable.serviceOrderId, serviceOrderId));
 
-        if (existingPayments.some((payment) => payment.status === "paid")) {
+        // Prevent duplicate completed payments
+        const paidPayment = existingPayments.find(
+          (payment) => payment.status === "paid",
+        );
+
+        if (paidPayment) {
           return {
             code: 409,
             message: "Service order already paid",
           };
         }
 
-        if (existingPayments.some((payment) => payment.status === "pending")) {
+        // Check existing pending payment
+        const pendingPayment = existingPayments.find(
+          (payment) => payment.status === "pending",
+        );
+
+        if (pendingPayment) {
+          // Reuse existing Xendit checkout
+          if (
+            pendingPayment.method === "xendit" &&
+            pendingPayment.paymentSessionId &&
+            pendingPayment.paymentUrl
+          ) {
+            return {
+              code: 200,
+              message: "Existing Xendit checkout retrieved",
+              existingPayment: pendingPayment,
+            };
+          }
+
+          // Do not create another payment when the
+          // previous checkout outcome is uncertain.
           return {
             code: 409,
-            message: "A payment is already pending",
+            message:
+              "A payment is already pending. " +
+              "Please check the payment status or contact the workshop.",
           };
         }
 
+        // Create a unique reference for new checkout
         const referenceId = `mt-${serviceOrderId}-${randomUUID()}`;
 
         const [payment] = await tx
@@ -120,6 +155,18 @@ class XenditPaymentController {
         };
       });
 
+      // ========================================
+      // RETURN EXISTING CHECKOUT
+      // ========================================
+
+      if ("existingPayment" in result && result.existingPayment) {
+        return res.status(200).json({
+          success: true,
+          message: result.message,
+          data: result.existingPayment,
+        });
+      }
+
       if (!("payment" in result) || !result.payment) {
         return res.status(result.code).json({
           success: false,
@@ -133,15 +180,21 @@ class XenditPaymentController {
         "base64",
       );
 
+      // ========================================
+      // REQUEST XENDIT CHECKOUT
+      // ========================================
+
       let response: globalThis.Response;
 
       try {
         response = await fetch(`${xenditConfig.baseUrl}/sessions`, {
           method: "POST",
+
           headers: {
             Authorization: `Basic ${basicAuth}`,
             "Content-Type": "application/json",
           },
+
           body: JSON.stringify({
             reference_id: referenceId,
             session_type: "PAY",
@@ -150,33 +203,115 @@ class XenditPaymentController {
             currency: "IDR",
             country: "ID",
             capture_method: "AUTOMATIC",
+
             description: `MotoTrack Service Order #${serviceOrderId}`,
+
             success_return_url: xenditConfig.successUrl,
+
             cancel_return_url: xenditConfig.cancelUrl,
           }),
+
           signal: AbortSignal.timeout(15000),
         });
       } catch (error) {
-        console.error("Xendit request failed:", error);
+        console.error("Xendit connection failed:", error);
 
+        // A timeout does not prove that Xendit failed
+        // to create the session. Keep payment pending.
         return res.status(502).json({
           success: false,
-          message: "Xendit connection failed",
+          message:
+            "Unable to confirm Xendit checkout creation. " +
+            "Please check the payment status before retrying.",
           paymentId: payment.id,
         });
       }
+
+      // ========================================
+      // HANDLE XENDIT API ERROR
+      // ========================================
 
       if (!response.ok) {
         const errorBody = await response.text();
 
-        console.error("Xendit API error:", response.status, errorBody);
+        let errorCode: string | undefined;
 
+        try {
+          const parsed = JSON.parse(errorBody);
+
+          if (typeof parsed.error_code === "string") {
+            errorCode = parsed.error_code;
+          }
+        } catch {
+          errorCode = undefined;
+        }
+
+        console.error("Xendit API error:", response.status, errorCode);
+
+        // Only mark payment failed when Xendit
+        // explicitly rejects the checkout request.
+        const validationErrors = [
+          "API_VALIDATION_ERROR",
+          "INVALID_AMOUNT",
+          "INVALID_PAYMENT_CHANNEL",
+          "INVALID_PRIMARY_PAYMENT_CHANNEL",
+          "INVALID_CURRENCY",
+          "INVALID_COUNTRY",
+          "INVALID_CUSTOMER_ID",
+          "INVALID_URL",
+          "MISSING_CUSTOMER",
+          "DISALLOWED_CAPTURE_METHOD",
+          "INVALID_EXPIRY_DATE",
+          "SESSION_TYPE_NOT_SUPPORTED",
+          "MODE_NOT_SUPPORTED",
+        ];
+
+        const isDefinitiveFailure =
+          (response.status === 400 &&
+            errorCode !== undefined &&
+            validationErrors.includes(errorCode)) ||
+          (response.status === 401 && errorCode === "INVALID_API_KEY");
+
+        if (isDefinitiveFailure) {
+          const [failedPayment] = await db
+            .update(paymentsTable)
+            .set({
+              status: "failed",
+            })
+            .where(
+              and(
+                eq(paymentsTable.id, payment.id),
+                eq(paymentsTable.status, "pending"),
+                isNull(paymentsTable.paymentSessionId),
+              ),
+            )
+            .returning();
+
+          if (failedPayment) {
+            return res.status(502).json({
+              success: false,
+              message:
+                "Failed to create Xendit checkout. " +
+                "Please try again later.",
+              paymentId: payment.id,
+            });
+          }
+        }
+
+        // Unknown errors, duplicate responses, and
+        // server failures require reconciliation.
         return res.status(502).json({
           success: false,
-          message: "Failed to create Xendit checkout",
+          message:
+            "Unable to confirm Xendit checkout creation. " +
+            "Please check the payment status.",
           paymentId: payment.id,
         });
       }
+
+      // ========================================
+      // VALIDATE XENDIT RESPONSE
+      // ========================================
 
       const session = (await response.json()) as XenditSession;
 
@@ -192,14 +327,30 @@ class XenditPaymentController {
         });
       }
 
+      // ========================================
+      // SAVE PAYMENT SESSION
+      // ========================================
+
       const [updatedPayment] = await db
         .update(paymentsTable)
         .set({
           paymentSessionId: session.payment_session_id,
           paymentUrl: session.payment_link_url,
         })
-        .where(eq(paymentsTable.id, payment.id))
+        .where(
+          and(
+            eq(paymentsTable.id, payment.id),
+            eq(paymentsTable.status, "pending"),
+          ),
+        )
         .returning();
+
+      if (!updatedPayment) {
+        return res.status(409).json({
+          success: false,
+          message: "Payment status has changed",
+        });
+      }
 
       return res.status(201).json({
         success: true,
