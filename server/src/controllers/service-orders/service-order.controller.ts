@@ -3,6 +3,7 @@ import { db } from "../../config/db";
 import { and, desc, eq, asc } from "drizzle-orm";
 import {
   serviceOrdersTable,
+  serviceOrderItemsTable,
   vehiclesTable,
   serviceUpdatesTable,
 } from "../../config/schema";
@@ -129,6 +130,7 @@ export class ServiceOrderController {
         });
       }
 
+      // Check service order ownership
       const order = await db.query.serviceOrdersTable.findFirst({
         where: and(
           eq(serviceOrdersTable.id, validation.data.id),
@@ -143,10 +145,29 @@ export class ServiceOrderController {
         });
       }
 
+      // Get service estimate items
+      const items = await db
+        .select({
+          id: serviceOrderItemsTable.id,
+          serviceOrderId: serviceOrderItemsTable.serviceOrderId,
+          serviceId: serviceOrderItemsTable.serviceId,
+          itemType: serviceOrderItemsTable.itemType,
+          name: serviceOrderItemsTable.name,
+          quantity: serviceOrderItemsTable.quantity,
+          unitPrice: serviceOrderItemsTable.unitPrice,
+          subtotal: serviceOrderItemsTable.subtotal,
+        })
+        .from(serviceOrderItemsTable)
+        .where(eq(serviceOrderItemsTable.serviceOrderId, order.id))
+        .orderBy(asc(serviceOrderItemsTable.id));
+
       return res.status(200).json({
         success: true,
         message: "Service order retrieved successfully",
-        data: order,
+        data: {
+          ...order,
+          items,
+        },
       });
     } catch (error) {
       console.error("Get service order error:", error);

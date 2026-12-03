@@ -90,7 +90,7 @@ router.get(
  *     tags:
  *       - Service Orders
  *     summary: Get my service order by ID
- *     description: Returns a service order belonging to the logged-in customer.
+ *     description: Returns a service order and its service items belonging to the logged-in customer.
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -103,6 +103,68 @@ router.get(
  *     responses:
  *       200:
  *         description: Service order retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 message:
+ *                   type: string
+ *                   example: Service order retrieved successfully
+ *                 data:
+ *                   type: object
+ *                   additionalProperties: true
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                       example: 2
+ *                     vehicleId:
+ *                       type: integer
+ *                       example: 1
+ *                     complaint:
+ *                       type: string
+ *                       example: Oli mesin perlu diganti
+ *                     mileage:
+ *                       type: integer
+ *                       example: 12500
+ *                     status:
+ *                       type: string
+ *                       example: awaiting_approval
+ *                     estimateStatus:
+ *                       type: string
+ *                       example: pending
+ *                     estimatedTotal:
+ *                       type: string
+ *                       nullable: true
+ *                       example: "90000.00"
+ *                     finalTotal:
+ *                       type: string
+ *                       nullable: true
+ *                     items:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id:
+ *                             type: integer
+ *                           serviceOrderId:
+ *                             type: integer
+ *                           serviceId:
+ *                             type: integer
+ *                             nullable: true
+ *                           itemType:
+ *                             type: string
+ *                           name:
+ *                             type: string
+ *                           quantity:
+ *                             type: integer
+ *                           unitPrice:
+ *                             type: string
+ *                           subtotal:
+ *                             type: string
  *       400:
  *         description: Invalid service order ID
  *       401:
