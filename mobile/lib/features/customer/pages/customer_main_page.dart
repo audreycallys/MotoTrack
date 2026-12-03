@@ -44,7 +44,7 @@ class _CustomerMainPageState extends State<CustomerMainPage> {
             isActive: _currentIndex == 0,
           ),
 
-          const VehicleListPage(),
+          VehicleListPage(isActive: _currentIndex == 1),
 
           const ServiceListPage(),
 
