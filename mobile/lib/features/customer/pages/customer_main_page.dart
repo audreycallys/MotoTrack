@@ -38,6 +38,7 @@ class _CustomerMainPageState extends State<CustomerMainPage> {
 
       body: IndexedStack(
         index: _currentIndex,
+
         children: [
           CustomerHomePage(
             onNavigate: _onTabChanged,
@@ -46,14 +47,9 @@ class _CustomerMainPageState extends State<CustomerMainPage> {
 
           VehicleListPage(isActive: _currentIndex == 1),
 
-          ServiceListPage(
-            isActive: _currentIndex == 2,
-            onNavigateToVehicles: () {
-              _onTabChanged(1);
-            },
-          ),
+          ServiceListPage(isActive: _currentIndex == 2),
 
-          const HistoryPage(),
+          HistoryPage(isActive: _currentIndex == 3),
 
           const ProfilePage(),
         ],
