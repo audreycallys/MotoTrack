@@ -174,7 +174,8 @@ class AppTheme {
       // Card
       cardTheme: CardThemeData(
         color: AppColors.white,
-        elevation: 1,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppConstants.cardRadius),
@@ -186,16 +187,29 @@ class AppTheme {
         backgroundColor: AppColors.white,
         selectedItemColor: AppColors.primary,
         unselectedItemColor: AppColors.textSecondary,
+
         type: BottomNavigationBarType.fixed,
+
         selectedLabelStyle: TextStyle(
-          fontSize: 11,
+          fontSize: AppConstants.fontNavigation,
           fontWeight: FontWeight.w600,
         ),
+
         unselectedLabelStyle: TextStyle(
-          fontSize: 11,
+          fontSize: AppConstants.fontNavigation,
           fontWeight: FontWeight.w400,
         ),
-        elevation: 4,
+
+        selectedIconTheme: IconThemeData(size: AppConstants.navigationIconSize),
+
+        unselectedIconTheme: IconThemeData(
+          size: AppConstants.navigationIconSize,
+        ),
+
+        showSelectedLabels: true,
+        showUnselectedLabels: true,
+
+        elevation: 0,
       ),
 
       // Divider

@@ -1,71 +1,108 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
+
 import '../../profile/models/profile_model.dart';
 
 class HomeHeader extends StatelessWidget {
   final ProfileModel profile;
   final VoidCallback onProfileTap;
+  final Widget vehicleCard;
 
   const HomeHeader({
     super.key,
     required this.profile,
     required this.onProfileTap,
+    required this.vehicleCard,
   });
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Base background
-        Positioned.fill(child: Container(color: const Color(0xFF1C2333))),
-
-        // Automotive background
         Positioned.fill(
-          child: Image.asset(
-            'assets/images/automotive_header.jpg',
-            fit: BoxFit.cover,
-            alignment: Alignment.centerRight,
-            errorBuilder: (context, error, stackTrace) {
-              return const SizedBox.shrink();
-            },
-          ),
-        ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: AppColors.dark),
 
-        // Dark gradient overlay
-        Positioned.fill(
-          child: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xF2111827),
-                  Color(0xCC1C2333),
-                  Color(0x701C2333),
-                ],
+              Image.asset(
+                AppConstants.automotiveHeader,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                errorBuilder: (_, __, ___) {
+                  return const SizedBox.shrink();
+                },
               ),
-            ),
+
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xD9111827),
+                      Color(0x66111827),
+                      Color(0x33111827),
+                    ],
+                    stops: [0, 0.6, 1],
+                  ),
+                ),
+              ),
+
+              // Seamless background transition
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.transparent,
+                        AppColors.dashboardBackground.withValues(alpha: 0.5),
+                        AppColors.dashboardBackground,
+                      ],
+                      stops: const [0, 0.45, 0.82, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
 
         SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 72),
+            padding: const EdgeInsets.fromLTRB(
+              AppConstants.screenPadding,
+              AppConstants.spacingMd,
+              AppConstants.screenPadding,
+              AppConstants.spacingSm,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Brand and profile
                 Row(
                   children: [
                     Image.asset(
-                      'assets/logos/logo_white.png',
-                      width: 38,
-                      height: 32,
+                      AppConstants.logoDarkVariant,
+                      width: 30,
+                      height: 25,
                       fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) {
+                        return Image.asset(
+                          AppConstants.logoWhite,
+                          width: 30,
+                          height: 25,
+                          fit: BoxFit.contain,
+                        );
+                      },
                     ),
 
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppConstants.spacingSm),
 
                     const Expanded(
                       child: Text.rich(
@@ -73,17 +110,18 @@ class HomeHeader extends StatelessWidget {
                           children: [
                             TextSpan(
                               text: 'Moto',
-                              style: TextStyle(color: Colors.white),
+                              style: TextStyle(color: AppColors.white),
                             ),
                             TextSpan(
                               text: 'Track',
-                              style: TextStyle(color: Color(0xFFF56413)),
+                              style: TextStyle(color: AppColors.primary),
                             ),
                           ],
                         ),
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: 19,
                           fontWeight: FontWeight.w600,
+                          letterSpacing: -0.6,
                         ),
                       ),
                     ),
@@ -92,37 +130,35 @@ class HomeHeader extends StatelessWidget {
                   ],
                 ),
 
-                const SizedBox(height: 30),
-
-                const Text(
-                  'Welcome back,',
-                  style: TextStyle(fontSize: 13, color: Color(0xFFD1D5DB)),
-                ),
-
-                const SizedBox(height: 5),
+                const SizedBox(height: AppConstants.spacingLg),
 
                 Text(
                   'Hello, ${profile.firstName}!',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 27,
+                    color: AppColors.white,
+                    fontSize: AppConstants.fontGreeting,
                     fontWeight: FontWeight.w700,
+                    letterSpacing: -0.7,
                     height: 1.3,
                   ),
                 ),
 
-                const SizedBox(height: 9),
+                const SizedBox(height: AppConstants.spacingXs),
 
                 const Text(
-                  'Keep your motorcycle road-ready.',
+                  AppConstants.appTagline,
                   style: TextStyle(
-                    color: Color(0xFFD1D5DB),
-                    fontSize: 12,
-                    height: 1.6,
+                    color: AppColors.textOnDark,
+                    fontSize: AppConstants.fontSm,
+                    height: 1.5,
                   ),
                 ),
+
+                const SizedBox(height: AppConstants.spacingMlg),
+
+                vehicleCard,
               ],
             ),
           ),
@@ -132,34 +168,46 @@ class HomeHeader extends StatelessWidget {
   }
 
   Widget _buildProfileAvatar() {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.12),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onProfileTap,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: profile.hasProfileImage
-              ? Image.network(
-                  profile.profileImageUrl!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.person_outline_rounded,
-                      color: Colors.white,
-                      size: 24,
-                    );
-                  },
-                )
-              : const Icon(
-                  Icons.person_outline_rounded,
-                  color: Colors.white,
-                  size: 24,
-                ),
+    return Semantics(
+      button: true,
+      label: 'Open profile',
+      child: Material(
+        color: AppColors.white.withValues(alpha: 0.14),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onProfileTap,
+          child: Container(
+            width: AppConstants.avatarSize,
+            height: AppConstants.avatarSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: AppColors.white.withValues(alpha: 0.25),
+              ),
+            ),
+            child: ClipOval(
+              child: profile.hasProfileImage
+                  ? Image.network(
+                      profile.profileImageUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) {
+                        return _fallbackAvatar();
+                      },
+                    )
+                  : _fallbackAvatar(),
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _fallbackAvatar() {
+    return const Icon(
+      Icons.person_outline_rounded,
+      color: AppColors.white,
+      size: 23,
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_service.dart';
 
 import '../../auth/pages/login_page.dart';
@@ -49,11 +51,14 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
   void didUpdateWidget(covariant CustomerHomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    // Refresh when returning to the Home tab.
     if (!oldWidget.isActive && widget.isActive) {
       _loadDashboard(showLoading: false);
     }
   }
+
+  // ========================================
+  // DASHBOARD DATA
+  // ========================================
 
   Future<void> _loadDashboard({bool showLoading = true}) async {
     if (_isLoadingRequest) return;
@@ -100,6 +105,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     }
   }
 
+  // ========================================
+  // ERROR HANDLING
+  // ========================================
+
   void _handleDashboardError() {
     const message = 'Unable to load dashboard. Please try again.';
 
@@ -121,8 +130,8 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       if (!mounted) return;
 
       Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const LoginPage()),
-        (route) => false,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+        (_) => false,
       );
     } catch (error) {
       if (!mounted) return;
@@ -131,6 +140,10 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
     }
   }
 
+  // ========================================
+  // NAVIGATION
+  // ========================================
+
   void _scrollToReminder() {
     final reminderContext = _reminderKey.currentContext;
 
@@ -138,16 +151,20 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
 
     Scrollable.ensureVisible(
       reminderContext,
-      duration: const Duration(milliseconds: 450),
+      duration: AppConstants.scrollAnimationDuration,
       curve: Curves.easeInOut,
       alignment: 0.15,
     );
   }
 
+  // ========================================
+  // UI
+  // ========================================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.dashboardBackground,
       body: _buildBody(),
     );
   }
@@ -167,164 +184,187 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
       return _buildError();
     }
 
+    return RefreshIndicator(
+      color: AppColors.primary,
+      backgroundColor: AppColors.white,
+      onRefresh: () => _loadDashboard(showLoading: false),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: AppConstants.maxContentWidth,
+                  minHeight: constraints.maxHeight,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: _buildDashboard(dashboard),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDashboard(DashboardModel dashboard) {
     final activeService = dashboard.latestActiveService;
 
     final serviceVehicle = activeService == null
         ? null
         : dashboard.findVehicleById(activeService.vehicleId);
 
-    return RefreshIndicator(
-      color: const Color(0xFFF56413),
-      backgroundColor: Colors.white,
-      onRefresh: () => _loadDashboard(showLoading: false),
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header with overlapping vehicle card
-                Stack(
-                  children: [
-                    HomeHeader(
-                      profile: dashboard.profile,
-                      onProfileTap: () {
-                        widget.onNavigate(4);
-                      },
-                    ),
+    return ColoredBox(
+      color: AppColors.dashboardBackground,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // HEADER & VEHICLE CARD
+          HomeHeader(
+            profile: dashboard.profile,
+            onProfileTap: () {
+              widget.onNavigate(4);
+            },
+            vehicleCard: HomeVehicleCard(
+              vehicle: dashboard.primaryVehicle,
+              totalVehicles: dashboard.totalVehicles,
+              onTap: () {
+                widget.onNavigate(1);
+              },
+            ),
+          ),
 
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 196, 20, 0),
-                      child: HomeVehicleCard(
-                        vehicle: dashboard.primaryVehicle,
-                        totalVehicles: dashboard.totalVehicles,
-                        onTap: () {
-                          widget.onNavigate(1);
-                        },
-                      ),
-                    ),
-                  ],
+          // MAIN CONTENT
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppConstants.screenPadding,
+              AppConstants.spacingSmd,
+              AppConstants.screenPadding,
+              AppConstants.sectionSpacing,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ACTIVE SERVICE
+                HomeActiveService(
+                  order: activeService,
+                  vehicle: serviceVehicle,
+                  totalActiveServices: dashboard.totalActiveServices,
+                  onTap: () {
+                    widget.onNavigate(2);
+                  },
                 ),
 
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      HomeQuickActions(
-                        onVehiclesTap: () {
-                          widget.onNavigate(1);
-                        },
-                        onServiceTap: () {
-                          widget.onNavigate(2);
-                        },
-                        onHistoryTap: () {
-                          widget.onNavigate(3);
-                        },
-                        onReminderTap: _scrollToReminder,
-                      ),
+                const SizedBox(height: AppConstants.sectionSpacing),
 
-                      const SizedBox(height: 26),
+                // QUICK ACTIONS
+                HomeQuickActions(
+                  onVehiclesTap: () {
+                    widget.onNavigate(1);
+                  },
+                  onServiceTap: () {
+                    widget.onNavigate(2);
+                  },
+                  onHistoryTap: () {
+                    widget.onNavigate(3);
+                  },
+                  onReminderTap: _scrollToReminder,
+                ),
 
-                      HomeActiveService(
-                        order: activeService,
-                        vehicle: serviceVehicle,
-                        totalActiveServices: dashboard.totalActiveServices,
-                        onTap: () {
-                          widget.onNavigate(2);
-                        },
-                      ),
+                const SizedBox(height: AppConstants.sectionSpacing),
 
-                      const SizedBox(height: 26),
-
-                      Container(
-                        key: _reminderKey,
-                        child: HomeReminderCard(
-                          reminder: dashboard.nearestReminder,
-                          onTap: () {
-                            widget.onNavigate(2);
-                          },
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-                    ],
+                // MAINTENANCE REMINDER
+                Container(
+                  key: _reminderKey,
+                  width: double.infinity,
+                  child: HomeReminderCard(
+                    reminder: dashboard.nearestReminder,
+                    onTap: () {
+                      widget.onNavigate(2);
+                    },
                   ),
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLoading() {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircularProgressIndicator(color: Color(0xFFF56413), strokeWidth: 3),
-
-          SizedBox(height: 18),
-
-          Text(
-            'Loading your dashboard...',
-            style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
           ),
         ],
       ),
     );
   }
 
+  // ========================================
+  // LOADING STATE
+  // ========================================
+
+  Widget _buildLoading() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
+
+          SizedBox(height: AppConstants.spacingMd),
+
+          Text(
+            'Loading your dashboard...',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppConstants.fontSm,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ========================================
+  // ERROR STATE
+  // ========================================
+
   Widget _buildError() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(AppConstants.spacingXl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
               Icons.cloud_off_rounded,
-              color: Color(0xFF6B7280),
-              size: 58,
+              color: AppColors.textSecondary,
+              size: 55,
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: AppConstants.spacingMlg),
 
             const Text(
               'Something went wrong',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 19,
+                color: AppColors.textPrimary,
+                fontSize: AppConstants.fontXl,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF1C2333),
               ),
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: AppConstants.spacingSm),
 
             Text(
               _errorMessage ?? 'Unable to load your dashboard.',
               textAlign: TextAlign.center,
               style: const TextStyle(
+                color: AppColors.textSecondary,
                 fontSize: 13,
                 height: 1.6,
-                color: Color(0xFF6B7280),
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: AppConstants.spacingLg),
 
             ElevatedButton(
               onPressed: _loadDashboard,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF56413),
-                foregroundColor: Colors.white,
-                elevation: 0,
-              ),
               child: const Text('Try Again'),
             ),
           ],

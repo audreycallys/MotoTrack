@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
 
 class CustomerBottomNavigation extends StatelessWidget {
   final int currentIndex;
@@ -18,39 +18,16 @@ class CustomerBottomNavigation extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE5E7EB), width: 0.8)),
+        border: Border(
+          top: BorderSide(color: AppColors.subtleBorder, width: 0.8),
+        ),
       ),
       child: BottomNavigationBar(
         currentIndex: currentIndex,
         onTap: onTap,
 
-        type: BottomNavigationBarType.fixed,
-
-        backgroundColor: AppColors.white,
-        elevation: 0,
-
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.textSecondary,
-
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-
-        selectedLabelStyle: GoogleFonts.poppins(
-          fontWeight: FontWeight.w600,
-          fontSize: 11,
-        ),
-
-        unselectedLabelStyle: GoogleFonts.poppins(
-          fontWeight: FontWeight.w400,
-          fontSize: 11,
-        ),
-
-        selectedIconTheme: const IconThemeData(size: 25),
-
-        unselectedIconTheme: const IconThemeData(size: 24),
-
-        showSelectedLabels: true,
-        showUnselectedLabels: true,
+        selectedFontSize: AppConstants.fontNavigation,
+        unselectedFontSize: AppConstants.fontNavigation,
 
         items: const [
           // Home

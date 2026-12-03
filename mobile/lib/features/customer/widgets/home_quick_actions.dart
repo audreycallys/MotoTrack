@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
+
 class HomeQuickActions extends StatelessWidget {
   final VoidCallback onVehiclesTap;
   final VoidCallback onServiceTap;
@@ -17,60 +20,73 @@ class HomeQuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
           'Quick Actions',
           style: TextStyle(
-            fontSize: 17,
+            color: AppColors.textPrimary,
+            fontSize: AppConstants.fontLg,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF1C2333),
+            letterSpacing: -0.3,
           ),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppConstants.spacingSmd),
 
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _buildAction(
-                icon: Icons.two_wheeler_outlined,
-                label: 'My Bike',
-                onTap: onVehiclesTap,
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppConstants.spacingSm,
+            vertical: AppConstants.cardPadding,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.dark.withValues(alpha: 0.035),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
-            ),
-
-            const SizedBox(width: 10),
-
-            Expanded(
-              child: _buildAction(
-                icon: Icons.calendar_month_outlined,
-                label: 'Service',
-                onTap: onServiceTap,
+            ],
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _buildAction(
+                  icon: Icons.calendar_month_outlined,
+                  label: 'Service',
+                  onTap: onServiceTap,
+                ),
               ),
-            ),
 
-            const SizedBox(width: 10),
-
-            Expanded(
-              child: _buildAction(
-                icon: Icons.history_rounded,
-                label: 'History',
-                onTap: onHistoryTap,
+              Expanded(
+                child: _buildAction(
+                  icon: Icons.two_wheeler_outlined,
+                  label: 'My Bike',
+                  onTap: onVehiclesTap,
+                ),
               ),
-            ),
 
-            const SizedBox(width: 10),
-
-            Expanded(
-              child: _buildAction(
-                icon: Icons.notifications_active_outlined,
-                label: 'Reminders',
-                onTap: onReminderTap,
+              Expanded(
+                child: _buildAction(
+                  icon: Icons.history_rounded,
+                  label: 'History',
+                  onTap: onHistoryTap,
+                ),
               ),
-            ),
-          ],
+
+              Expanded(
+                child: _buildAction(
+                  icon: Icons.notifications_active_outlined,
+                  label: 'Reminders',
+                  onTap: onReminderTap,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -81,40 +97,46 @@ class HomeQuickActions extends StatelessWidget {
     required String label,
     required VoidCallback onTap,
   }) {
-    return Column(
-      children: [
-        Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Container(
-              height: 65,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 2,
+            vertical: AppConstants.spacingXs,
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: AppConstants.quickActionSize,
+                height: AppConstants.quickActionSize,
+                decoration: const BoxDecoration(
+                  color: AppColors.primarySoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: AppColors.primary, size: 23),
               ),
-              child: Icon(icon, color: const Color(0xFFF56413), size: 28),
-            ),
+
+              const SizedBox(height: AppConstants.spacingSm),
+
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: AppConstants.fontXs,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                ),
+              ),
+            ],
           ),
         ),
-
-        const SizedBox(height: 9),
-
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-            color: Color(0xFF1C2333),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

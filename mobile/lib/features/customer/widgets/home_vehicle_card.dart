@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
+
 import '../../vehicles/models/vehicle_model.dart';
 
 class HomeVehicleCard extends StatelessWidget {
@@ -16,175 +19,211 @@ class HomeVehicleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasVehicle = vehicle != null;
+    final bike = vehicle;
 
     return Container(
+      width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1C2333).withValues(alpha: 0.10),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: AppColors.dark.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(
-          children: [
-            // Gradient background
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Colors.white, Color(0xFFE5E8ED)],
-                  ),
-                ),
-              ),
-            ),
-
-            // Geometric decoration
-            Positioned(
-              right: -55,
-              top: -45,
-              bottom: -45,
-              child: Transform.rotate(
-                angle: 0.40,
-                child: Container(
-                  width: 130,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF56413).withValues(alpha: 0.08),
-                  ),
-                ),
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 6,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'MY MOTORCYCLE',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1,
-                            color: Color(0xFF6B7280),
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        Text(
-                          hasVehicle
-                              ? vehicle!.fullName
-                              : 'Add your first bike',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1C2333),
-                            height: 1.3,
-                          ),
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        Text(
-                          hasVehicle
-                              ? '${vehicle!.plateNumber} · '
-                                    '${vehicle!.year}'
-                              : 'Manage your motorcycle '
-                                    'in one place.',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF6B7280),
-                            height: 1.5,
-                          ),
-                        ),
-
-                        if (totalVehicles > 1) ...[
-                          const SizedBox(height: 5),
-                          Text(
-                            '+${totalVehicles - 1} more',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF6B7280),
-                            ),
-                          ),
+      child: Material(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: const BoxDecoration(gradient: AppColors.vehicleGradient),
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                // Soft orange lighting.
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(0.85, 0.9),
+                        radius: 0.85,
+                        colors: [
+                          AppColors.primary.withValues(alpha: 0.33),
+                          AppColors.primary.withValues(alpha: 0.05),
+                          Colors.transparent,
                         ],
-
-                        const SizedBox(height: 16),
-
-                        ElevatedButton(
-                          onPressed: onTap,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1C2333),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            minimumSize: const Size(0, 38),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  hasVehicle
-                                      ? 'View My Bike'
-                                      : 'Add Motorcycle',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Icon(Icons.chevron_right_rounded, size: 16),
-                            ],
-                          ),
-                        ),
-                      ],
+                        stops: const [0, 0.6, 1],
+                      ),
                     ),
                   ),
+                ),
 
-                  const SizedBox(width: 8),
-
-                  Expanded(
-                    flex: 5,
-                    child: Image.asset(
-                      'assets/images/motorcycle.jpg',
-                      fit: BoxFit.contain,
-                      height: 125,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Icon(
-                          Icons.two_wheeler_rounded,
-                          color: Color(0xFF1C2333),
-                          size: 80,
-                        );
-                      },
+                // Decorative diagonal lines.
+                Positioned(
+                  right: -30,
+                  top: -45,
+                  child: Transform.rotate(
+                    angle: 0.52,
+                    child: Container(
+                      width: 65,
+                      height: 240,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(
+                            color: AppColors.white.withValues(alpha: 0.40),
+                            width: 1.2,
+                          ),
+                          right: BorderSide(
+                            color: AppColors.white.withValues(alpha: 0.35),
+                          ),
+                        ),
+                      ),
                     ),
+                  ),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.cardPadding,
+                    AppConstants.cardPadding,
+                    AppConstants.spacingSm,
+                    AppConstants.cardPadding,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 5, child: _buildVehicleInformation(bike)),
+
+                      Expanded(flex: 6, child: _buildMotorcycleImage()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVehicleInformation(VehicleModel? bike) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'MY MOTORCYCLE',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: AppConstants.fontXs,
+            letterSpacing: 0.8,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+
+        const SizedBox(height: AppConstants.spacingSm),
+
+        Text(
+          bike?.fullName ?? 'Add your first bike',
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: AppConstants.fontXl,
+            fontWeight: FontWeight.w700,
+            height: 1.3,
+            letterSpacing: -0.5,
+          ),
+        ),
+
+        const SizedBox(height: AppConstants.spacingSm),
+
+        Text(
+          bike != null
+              ? '${bike.plateNumber} · ${bike.year}'
+              : 'Register your motorcycle',
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 11,
+            height: 1.5,
+          ),
+        ),
+
+        const SizedBox(height: AppConstants.spacingSmd),
+
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                bike == null
+                    ? 'Add Motorcycle'
+                    : totalVehicles > 1
+                    ? 'My Garage ($totalVehicles)'
+                    : 'My Garage',
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+
+            const SizedBox(width: AppConstants.spacingXs),
+
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 15,
+              color: AppColors.primary,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMotorcycleImage() {
+    return SizedBox(
+      height: 126,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Motorcycle ground shadow.
+          Positioned(
+            bottom: 5,
+            left: 15,
+            right: 15,
+            child: Container(
+              height: 10,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppConstants.pillRadius),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 9,
+                    spreadRadius: 0,
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+
+          // Universal motorcycle asset.
+          Positioned.fill(
+            child: Image.asset(
+              AppConstants.motorcycleImage,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) {
+                return const Icon(
+                  Icons.two_wheeler_rounded,
+                  size: 80,
+                  color: AppColors.dark,
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
