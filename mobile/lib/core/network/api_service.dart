@@ -285,6 +285,29 @@ class ApiService {
   }
 
   // =========================
+  // PATCH MULTIPART
+  // =========================
+
+  static Future<dynamic> patchMultipart(
+    String endpoint, {
+    required Map<String, String> fields,
+    required String fieldName,
+    required Uint8List photoBytes,
+    required String fileName,
+    String? mimeType,
+  }) async {
+    return _multipart(
+      'PATCH',
+      endpoint,
+      fields: fields,
+      fieldName: fieldName,
+      photoBytes: photoBytes,
+      fileName: fileName,
+      mimeType: mimeType,
+    );
+  }
+
+  // =========================
   // DOWNLOAD PDF
   // =========================
 

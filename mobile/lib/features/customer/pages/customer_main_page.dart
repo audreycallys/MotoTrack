@@ -51,7 +51,7 @@ class _CustomerMainPageState extends State<CustomerMainPage> {
 
           HistoryPage(isActive: _currentIndex == 3),
 
-          const ProfilePage(),
+          ProfilePage(isActive: _currentIndex == 4),
         ],
       ),
 
