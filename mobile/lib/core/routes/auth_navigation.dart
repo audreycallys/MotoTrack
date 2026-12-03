@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/admin/pages/admin_dashboard_page.dart';
-import '../../features/customer/pages/customer_home_page.dart';
+import '../../features/customer/pages/customer_main_page.dart';
 
 class AuthNavigation {
   static Widget pageForRole(String role) {
@@ -10,7 +10,7 @@ class AuthNavigation {
         return const AdminDashboardPage();
 
       case 'customer':
-        return const CustomerHomePage();
+        return const CustomerMainPage();
 
       default:
         throw Exception('Invalid user role');
