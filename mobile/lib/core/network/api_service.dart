@@ -7,9 +7,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/app_constants.dart';
 
+// =========================
+// API EXCEPTION
+// =========================
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+
+  const ApiException({required this.statusCode, required this.message});
+
+  @override
+  String toString() => message;
+}
+
 class ApiService {
   static const String _baseUrl = AppConstants.baseUrl;
   static const String _tokenKey = 'token';
+
+  static const Duration _timeout = Duration(seconds: 20);
 
   // =========================
   // TOKEN MANAGEMENT
@@ -56,9 +72,11 @@ class ApiService {
           ? jsonDecode(utf8.decode(response.bodyBytes))
           : null;
     } catch (_) {
-      throw Exception(
-        'Server mengembalikan response yang bukan JSON '
-        '(${response.statusCode})',
+      throw ApiException(
+        statusCode: response.statusCode,
+        message:
+            'Server returned an invalid response '
+            '(${response.statusCode})',
       );
     }
 
@@ -68,10 +86,9 @@ class ApiService {
 
     final message = body is Map ? body['message'] : null;
 
-    throw Exception(
-      message ??
-          'Terjadi kesalahan pada server '
-              '(${response.statusCode})',
+    throw ApiException(
+      statusCode: response.statusCode,
+      message: message?.toString() ?? 'Server error (${response.statusCode})',
     );
   }
 
@@ -80,10 +97,9 @@ class ApiService {
   // =========================
 
   static Future<dynamic> get(String endpoint) async {
-    final response = await http.get(
-      Uri.parse('$_baseUrl$endpoint'),
-      headers: await _headers(),
-    );
+    final response = await http
+        .get(Uri.parse('$_baseUrl$endpoint'), headers: await _headers())
+        .timeout(_timeout);
 
     return _handleResponse(response);
   }
@@ -287,7 +303,10 @@ class ApiService {
       final contentType = response.headers['content-type'] ?? '';
 
       if (!contentType.contains('application/pdf')) {
-        throw Exception('Response bukan file PDF');
+        throw const ApiException(
+          statusCode: 200,
+          message: 'Response is not a PDF file',
+        );
       }
 
       return response.bodyBytes;
