@@ -44,8 +44,8 @@ const COLORS = {
   dark: "#1C2333",
 
   white: "#FFFFFF",
-
   background: "#F5F6F8",
+
   border: "#E5E7EB",
 
   textPrimary: "#1C2333",
@@ -59,11 +59,10 @@ const COLORS = {
 
 const FONT = {
   regular: "Helvetica",
-  medium: "Helvetica-Bold",
   bold: "Helvetica-Bold",
 };
 
-const MARGIN = 42;
+const MARGIN = 36;
 
 // ========================================
 // FORMATTERS
@@ -151,28 +150,45 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       const pageHeight = doc.page.height;
 
       const contentWidth = pageWidth - MARGIN * 2;
+
       const contentRight = pageWidth - MARGIN;
 
-      // Reserve space for footer
-      const contentBottom = pageHeight - 80;
+      const contentBottom = pageHeight - 66;
+
+      const logo = Buffer.from(invoiceLogo, "base64");
 
       let y = MARGIN;
 
       // ========================================
-      // TEXT HELPER
+      // TEXT HELPERS
       // ========================================
+
+      interface TextOptions {
+        size?: number;
+        color?: string;
+        bold?: boolean;
+        width?: number;
+        align?: "left" | "center" | "right";
+        lineGap?: number;
+      }
+
+      const textHeight = (value: string, options: TextOptions = {}) => {
+        doc
+          .font(options.bold ? FONT.bold : FONT.regular)
+          .fontSize(options.size ?? 10);
+
+        return doc.heightOfString(value, {
+          width: options.width ?? contentWidth,
+
+          lineGap: options.lineGap ?? 2,
+        });
+      };
 
       const text = (
         value: string,
         x: number,
         top: number,
-        options: {
-          size?: number;
-          color?: string;
-          bold?: boolean;
-          width?: number;
-          align?: "left" | "center" | "right";
-        } = {},
+        options: TextOptions = {},
       ) => {
         doc
           .font(options.bold ? FONT.bold : FONT.regular)
@@ -180,9 +196,13 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
           .fillColor(options.color ?? COLORS.textPrimary)
           .text(value, x, top, {
             width: options.width ?? contentWidth,
+
             align: options.align ?? "left",
-            lineGap: 2,
+
+            lineGap: options.lineGap ?? 2,
           });
+
+        return doc.y;
       };
 
       // ========================================
@@ -205,42 +225,40 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       // ========================================
 
       const drawPageHeader = (continuation = false) => {
-        // Orange accent
+        // Orange top accent
         doc.rect(0, 0, pageWidth, 7).fill(COLORS.primary);
 
-        // Actual MotoTrack logo
-        const logo = Buffer.from(invoiceLogo, "base64");
-
-        doc.image(logo, MARGIN, MARGIN, {
-          fit: [45, 42],
+        // MotoTrack logo
+        doc.image(logo, MARGIN, MARGIN + 2, {
+          fit: [43, 40],
           align: "center",
           valign: "center",
         });
 
-        // MotoTrack wordmark
-        const brandX = MARGIN + 54;
+        // Brand wordmark
+        const brandX = MARGIN + 52;
 
-        doc
-          .font(FONT.bold)
-          .fontSize(24)
-          .fillColor(COLORS.dark)
-          .text("Moto", brandX, MARGIN + 1, {
-            continued: true,
-            lineBreak: false,
-          });
+        doc.font(FONT.bold).fontSize(24);
 
-        doc.fillColor(COLORS.primary).text("Track", {
-          continued: false,
+        const motoWidth = doc.widthOfString("Moto");
+
+        doc.fillColor(COLORS.dark).text("Moto", brandX, MARGIN + 3, {
           lineBreak: false,
         });
 
-        text("Your ride, our priority.", brandX, MARGIN + 30, {
+        doc
+          .fillColor(COLORS.primary)
+          .text("Track", brandX + motoWidth, MARGIN + 3, {
+            lineBreak: false,
+          });
+
+        text("Your ride, our priority.", brandX, MARGIN + 31, {
           size: 9,
           color: COLORS.textSecondary,
           width: 220,
         });
 
-        // Invoice title
+        // Invoice heading
         text("INVOICE", contentRight - 185, MARGIN, {
           size: 26,
           bold: true,
@@ -248,7 +266,7 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
           width: 185,
         });
 
-        text(data.invoiceNumber, contentRight - 185, MARGIN + 34, {
+        text(data.invoiceNumber, contentRight - 185, MARGIN + 32, {
           size: 10,
           color: COLORS.textSecondary,
           align: "right",
@@ -257,20 +275,20 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
 
         // Paid status
         doc
-          .roundedRect(contentRight - 68, MARGIN + 52, 68, 23, 6)
+          .roundedRect(contentRight - 68, MARGIN + 49, 68, 21, 5)
           .fill(COLORS.successSoft);
 
-        text(data.paymentStatus.toUpperCase(), contentRight - 68, MARGIN + 59, {
+        text(data.paymentStatus.toUpperCase(), contentRight - 68, MARGIN + 55, {
           size: 9,
-          color: COLORS.success,
           bold: true,
+          color: COLORS.success,
           width: 68,
           align: "center",
         });
 
-        divider(MARGIN + 90);
+        divider(MARGIN + 82);
 
-        y = MARGIN + 109;
+        y = MARGIN + 98;
 
         if (continuation) {
           text("Service Invoice - Continued", MARGIN, y, {
@@ -278,12 +296,12 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
             bold: true,
           });
 
-          y += 24;
+          y = doc.y + 12;
         }
       };
 
       // ========================================
-      // NEW PAGE
+      // PAGINATION
       // ========================================
 
       const newPage = () => {
@@ -295,18 +313,18 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
         drawPageHeader(true);
       };
 
-      const ensureSpace = (required: number) => {
-        if (y + required > contentBottom) {
+      const ensureSpace = (requiredHeight: number) => {
+        if (y + requiredHeight > contentBottom) {
           newPage();
         }
       };
 
       // ========================================
-      // CUSTOMER & INVOICE INFORMATION
+      // CUSTOMER INFORMATION
       // ========================================
 
       const drawCustomerInformation = () => {
-        const gap = 22;
+        const gap = 24;
 
         const columnWidth = (contentWidth - gap) / 2;
 
@@ -314,6 +332,7 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
 
         const startY = y;
 
+        // Left column
         text("BILL TO", MARGIN, startY, {
           size: 9,
           bold: true,
@@ -321,22 +340,19 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
           width: columnWidth,
         });
 
-        text(data.customerName, MARGIN, startY + 20, {
+        const nameBottom = text(data.customerName, MARGIN, startY + 17, {
           size: 14,
           bold: true,
           width: columnWidth,
         });
 
-        const customerNameBottom = doc.y;
-
-        text(data.customerEmail, MARGIN, customerNameBottom + 5, {
+        const leftBottom = text(data.customerEmail, MARGIN, nameBottom + 4, {
           size: 10,
           color: COLORS.textSecondary,
           width: columnWidth,
         });
 
-        const leftBottom = doc.y;
-
+        // Right column
         text("INVOICE INFORMATION", rightX, startY, {
           size: 9,
           bold: true,
@@ -344,101 +360,107 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
           width: columnWidth,
         });
 
-        text(
+        let rightY = text(
           `Issue Date: ${formatDate(data.invoiceIssuedAt)}`,
           rightX,
-          startY + 20,
+          startY + 17,
           {
             size: 10,
             width: columnWidth,
           },
         );
 
-        text(`Service Order: #${data.serviceOrderId}`, rightX, doc.y + 6, {
-          size: 10,
-          width: columnWidth,
-        });
+        rightY = text(
+          `Service Order: #${data.serviceOrderId}`,
+          rightX,
+          rightY + 4,
+          {
+            size: 10,
+            width: columnWidth,
+          },
+        );
 
-        text(
+        rightY = text(
           `Payment: ${paymentMethodLabel(data.paymentMethod)}`,
           rightX,
-          doc.y + 6,
+          rightY + 4,
           {
             size: 10,
             width: columnWidth,
           },
         );
 
-        const rightBottom = doc.y;
-
-        y = Math.max(leftBottom, rightBottom) + 24;
+        y = Math.max(leftBottom, rightY) + 18;
       };
 
       // ========================================
-      // VEHICLE CARD
+      // VEHICLE INFORMATION
       // ========================================
 
       const drawVehicleInformation = () => {
         const vehicleName = `${data.vehicleBrand} ${data.vehicleModel}`.trim();
 
-        doc.font(FONT.bold).fontSize(15);
-
-        const nameHeight = doc.heightOfString(vehicleName, {
-          width: contentWidth - 32,
-          lineGap: 2,
-        });
-
-        const cardHeight = 90 + Math.max(0, nameHeight - 18);
-
-        ensureSpace(cardHeight + 20);
-
-        doc
-          .roundedRect(MARGIN, y, contentWidth, cardHeight, 9)
-          .fill(COLORS.background);
-
-        // Orange left accent
-        doc
-          .roundedRect(MARGIN, y + 12, 4, cardHeight - 24, 2)
-          .fill(COLORS.primary);
-
-        text("VEHICLE INFORMATION", MARGIN + 16, y + 14, {
-          size: 9,
-          bold: true,
-          color: COLORS.primary,
-          width: contentWidth - 32,
-        });
-
-        text(vehicleName, MARGIN + 16, y + 33, {
-          size: 15,
-          bold: true,
-          width: contentWidth - 32,
-        });
-
         const mileage =
           data.mileage === null ? "-" : `${formatNumber(data.mileage)} km`;
 
-        text(
-          `Plate: ${data.plateNumber}   |   Mileage: ${mileage}`,
-          MARGIN + 16,
-          doc.y + 6,
-          {
-            size: 10,
-            color: COLORS.textSecondary,
-            width: contentWidth - 32,
-          },
-        );
+        const vehicleMetadata = `Plate: ${data.plateNumber}   |   Mileage: ${mileage}`;
 
-        y += cardHeight + 26;
+        const innerWidth = contentWidth - 32;
+
+        const nameHeight = textHeight(vehicleName, {
+          size: 15,
+          bold: true,
+          width: innerWidth,
+        });
+
+        const metadataHeight = textHeight(vehicleMetadata, {
+          size: 10,
+          width: innerWidth,
+        });
+
+        const cardHeight = Math.max(76, 28 + nameHeight + metadataHeight + 17);
+
+        ensureSpace(cardHeight + 18);
+
+        doc
+          .roundedRect(MARGIN, y, contentWidth, cardHeight, 8)
+          .fill(COLORS.background);
+
+        // Orange accent
+        doc
+          .roundedRect(MARGIN, y + 10, 4, cardHeight - 20, 2)
+          .fill(COLORS.primary);
+
+        text("VEHICLE INFORMATION", MARGIN + 16, y + 11, {
+          size: 9,
+          bold: true,
+          color: COLORS.primary,
+          width: innerWidth,
+        });
+
+        const nameBottom = text(vehicleName, MARGIN + 16, y + 28, {
+          size: 15,
+          bold: true,
+          width: innerWidth,
+        });
+
+        text(vehicleMetadata, MARGIN + 16, nameBottom + 5, {
+          size: 10,
+          color: COLORS.textSecondary,
+          width: innerWidth,
+        });
+
+        y += cardHeight + 18;
       };
 
       // ========================================
-      // TABLE COLUMNS
+      // TABLE COLUMN CONFIGURATION
       // ========================================
 
       const columns = {
         description: {
           x: MARGIN + 12,
-          width: contentWidth - 246,
+          width: contentWidth - 250,
         },
 
         quantity: {
@@ -447,8 +469,8 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
         },
 
         unitPrice: {
-          x: contentRight - 181,
-          width: 81,
+          x: contentRight - 180,
+          width: 80,
         },
 
         subtotal: {
@@ -462,9 +484,9 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       // ========================================
 
       const drawTableHeader = () => {
-        doc.roundedRect(MARGIN, y, contentWidth, 34, 5).fill(COLORS.dark);
+        doc.roundedRect(MARGIN, y, contentWidth, 30, 5).fill(COLORS.dark);
 
-        const headerY = y + 11;
+        const headerY = y + 9;
 
         const headerOptions = {
           size: 9,
@@ -495,7 +517,7 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
           align: "right",
         });
 
-        y += 34;
+        y += 30;
       };
 
       // ========================================
@@ -503,23 +525,44 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       // ========================================
 
       const drawTableRow = (item: InvoiceItem, index: number) => {
-        doc.font(FONT.bold).fontSize(10);
+        const itemType = itemTypeLabel(item.itemType);
 
-        const nameHeight = doc.heightOfString(item.name, {
+        const nameHeight = textHeight(item.name, {
+          size: 10,
+          bold: true,
           width: columns.description.width,
-          lineGap: 2,
         });
 
-        doc.font(FONT.regular).fontSize(8);
-
-        const typeHeight = doc.heightOfString(itemTypeLabel(item.itemType), {
+        const typeHeight = textHeight(itemType, {
+          size: 8,
           width: columns.description.width,
-          lineGap: 2,
         });
 
-        const rowHeight = Math.max(49, nameHeight + typeHeight + 23);
+        const quantityHeight = textHeight(String(item.quantity), {
+          size: 10,
+          width: columns.quantity.width,
+        });
 
-        // Continue table on a new page
+        const priceHeight = textHeight(formatNumber(item.unitPrice), {
+          size: 10,
+          width: columns.unitPrice.width,
+        });
+
+        const amountHeight = textHeight(formatNumber(item.subtotal), {
+          size: 10,
+          bold: true,
+          width: columns.subtotal.width,
+        });
+
+        const rowHeight = Math.max(
+          42,
+          nameHeight + typeHeight + 17,
+          quantityHeight + 20,
+          priceHeight + 20,
+          amountHeight + 20,
+        );
+
+        // Continue table on the next page
         if (y + rowHeight > contentBottom) {
           newPage();
           drawTableHeader();
@@ -529,40 +572,41 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
           throw new Error("Service item is too long for invoice page");
         }
 
-        const background = index % 2 === 0 ? COLORS.white : COLORS.background;
+        const rowBackground =
+          index % 2 === 0 ? COLORS.white : COLORS.background;
 
-        doc.rect(MARGIN, y, contentWidth, rowHeight).fill(background);
+        doc.rect(MARGIN, y, contentWidth, rowHeight).fill(rowBackground);
 
-        // Item name
-        text(item.name, columns.description.x, y + 11, {
+        // Service item name
+        const nameBottom = text(item.name, columns.description.x, y + 8, {
           size: 10,
           bold: true,
           width: columns.description.width,
         });
 
-        // Item type
-        text(itemTypeLabel(item.itemType), columns.description.x, doc.y + 3, {
+        // Service item category
+        text(itemType, columns.description.x, nameBottom + 2, {
           size: 8,
           color: COLORS.textSecondary,
           width: columns.description.width,
         });
 
         // Quantity
-        text(String(item.quantity), columns.quantity.x, y + 15, {
+        text(String(item.quantity), columns.quantity.x, y + 12, {
           size: 10,
           width: columns.quantity.width,
           align: "center",
         });
 
         // Unit price
-        text(formatNumber(item.unitPrice), columns.unitPrice.x, y + 15, {
+        text(formatNumber(item.unitPrice), columns.unitPrice.x, y + 12, {
           size: 10,
           width: columns.unitPrice.width,
           align: "right",
         });
 
         // Subtotal
-        text(formatNumber(item.subtotal), columns.subtotal.x, y + 15, {
+        text(formatNumber(item.subtotal), columns.subtotal.x, y + 12, {
           size: 10,
           bold: true,
           width: columns.subtotal.width,
@@ -575,34 +619,40 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       };
 
       // ========================================
-      // SERVICE DETAILS TABLE
+      // SERVICE DETAILS
       // ========================================
 
       const drawServiceDetails = () => {
         ensureSpace(100);
 
-        text("Service Details", MARGIN, y, {
+        const headingBottom = text("Service Details", MARGIN, y, {
           size: 15,
           bold: true,
         });
 
-        text("All amounts are in Indonesian Rupiah (IDR).", MARGIN, doc.y + 5, {
-          size: 9,
-          color: COLORS.textSecondary,
-        });
+        const descriptionBottom = text(
+          "All amounts are in Indonesian Rupiah (IDR).",
+          MARGIN,
+          headingBottom + 3,
+          {
+            size: 9,
+            color: COLORS.textSecondary,
+          },
+        );
 
-        y = doc.y + 12;
+        y = descriptionBottom + 9;
 
         drawTableHeader();
 
         if (data.items.length === 0) {
-          text("No detailed service items recorded.", MARGIN + 12, y + 14, {
+          text("No detailed service items recorded.", MARGIN + 12, y + 11, {
             size: 10,
             color: COLORS.textSecondary,
             width: contentWidth - 24,
           });
 
-          y += 44;
+          y += 36;
+
           divider(y);
         } else {
           data.items.forEach((item, index) => {
@@ -610,7 +660,7 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
           });
         }
 
-        y += 22;
+        y += 16;
       };
 
       // ========================================
@@ -618,14 +668,28 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       // ========================================
 
       const drawPaymentTotal = () => {
-        ensureSpace(120);
+        const totalText = rupiah(data.finalTotal);
 
-        const subtotal = data.items.reduce(
-          (sum, item) => sum + Number(item.subtotal),
-          0,
-        );
+        const totalWidth = 258;
+
+        const totalTextHeight = textHeight(totalText, {
+          size: 24,
+          bold: true,
+          width: totalWidth,
+        });
+
+        const totalCardHeight = Math.max(66, totalTextHeight + 30);
+
+        const subtotalHeight = data.items.length > 0 ? 24 : 0;
+
+        ensureSpace(subtotalHeight + totalCardHeight + 16);
 
         if (data.items.length > 0) {
+          const subtotal = data.items.reduce(
+            (sum, item) => sum + Number(item.subtotal),
+            0,
+          );
+
           text("Items Subtotal", MARGIN, y, {
             size: 10,
             color: COLORS.textSecondary,
@@ -640,39 +704,46 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
             align: "right",
           });
 
-          y += 28;
+          y += subtotalHeight;
         }
 
-        // Official final total from backend
+        // Official payment total
         doc
-          .roundedRect(MARGIN, y, contentWidth, 76, 8)
+          .roundedRect(MARGIN, y, contentWidth, totalCardHeight, 8)
           .fill(COLORS.primarySoft);
 
-        text("TOTAL PAID", MARGIN + 17, y + 19, {
+        text("TOTAL PAID", MARGIN + 16, y + 16, {
           size: 12,
           bold: true,
-          width: 190,
+          width: 180,
         });
 
-        text("Payment completed", MARGIN + 17, y + 40, {
+        text("Payment completed", MARGIN + 16, y + 36, {
           size: 9,
           color: COLORS.textSecondary,
-          width: 190,
+          width: 180,
         });
 
-        text(rupiah(data.finalTotal), contentRight - 260, y + 23, {
-          size: 24,
-          bold: true,
-          color: COLORS.primary,
-          width: 243,
-          align: "right",
-        });
+        text(
+          totalText,
+          contentRight - totalWidth - 16,
 
-        y += 100;
+          y + (totalCardHeight - totalTextHeight) / 2,
+
+          {
+            size: 24,
+            bold: true,
+            color: COLORS.primary,
+            width: totalWidth,
+            align: "right",
+          },
+        );
+
+        y += totalCardHeight + 16;
       };
 
       // ========================================
-      // FINAL SERVICE NOTES
+      // SERVICE NOTES
       // ========================================
 
       const drawServiceNotes = () => {
@@ -680,33 +751,110 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
 
         if (!notes) return;
 
-        ensureSpace(80);
+        const notesOptions = {
+          size: 10,
+          color: COLORS.textSecondary,
+          width: contentWidth,
+          lineGap: 3,
+        };
 
-        text("Service Notes", MARGIN, y, {
+        const titleHeight = textHeight("Service Notes", {
           size: 13,
           bold: true,
         });
 
-        y = doc.y + 8;
+        const notesHeight = textHeight(notes, notesOptions);
 
-        // PDFKit handles long text across pages.
-        // Temporarily reserve footer space.
-        const previousBottom = doc.page.margins.bottom;
+        const requiredHeight = titleHeight + notesHeight + 17;
 
-        doc.page.margins.bottom = 80;
-
-        doc
-          .font(FONT.regular)
-          .fontSize(10)
-          .fillColor(COLORS.textSecondary)
-          .text(notes, MARGIN, y, {
-            width: contentWidth,
-            lineGap: 4,
+        // Keep short notes in the remaining
+        // space whenever possible.
+        if (y + requiredHeight <= contentBottom) {
+          const headingBottom = text("Service Notes", MARGIN, y, {
+            size: 13,
+            bold: true,
           });
 
-        doc.page.margins.bottom = previousBottom;
+          const notesBottom = text(
+            notes,
+            MARGIN,
+            headingBottom + 6,
+            notesOptions,
+          );
 
-        y = doc.y + 20;
+          y = notesBottom + 11;
+
+          return;
+        }
+
+        // Split long notes into smaller
+        // blocks using measured text height.
+        const words = notes.split(/\s+/);
+
+        let remaining = words;
+
+        let continued = false;
+
+        while (remaining.length > 0) {
+          ensureSpace(48);
+
+          const heading = continued
+            ? "Service Notes (Continued)"
+            : "Service Notes";
+
+          const headingBottom = text(heading, MARGIN, y, {
+            size: 13,
+            bold: true,
+          });
+
+          y = headingBottom + 6;
+
+          const availableHeight = contentBottom - y - 8;
+
+          let count = 0;
+
+          let candidate = "";
+
+          while (count < remaining.length) {
+            const next = candidate
+              ? `${candidate} ${remaining[count]}`
+              : remaining[count];
+
+            const height = textHeight(next, notesOptions);
+
+            if (height > availableHeight) {
+              break;
+            }
+
+            candidate = next;
+
+            count++;
+          }
+
+          if (count === 0) {
+            // A very long unbroken string
+            // must not cause an infinite loop.
+            if (continued) {
+              throw new Error("Service notes exceed invoice page capacity");
+            }
+
+            newPage();
+
+            continued = true;
+
+            continue;
+          }
+
+          y = text(candidate, MARGIN, y, notesOptions) + 11;
+
+          remaining = remaining.slice(count);
+
+          if (remaining.length > 0) {
+            newPage();
+
+            continued = true;
+          }
+        }
       };
 
       // ========================================
@@ -714,29 +862,42 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       // ========================================
 
       const drawThankYou = () => {
-        ensureSpace(62);
+        const title = "Thank you for choosing MotoTrack.";
+
+        const tagline = "Your ride, our priority.";
+
+        const titleHeight = textHeight(title, {
+          size: 11,
+          bold: true,
+        });
+
+        const taglineHeight = textHeight(tagline, {
+          size: 9,
+        });
+
+        const requiredHeight = 12 + titleHeight + 4 + taglineHeight;
+
+        ensureSpace(requiredHeight);
 
         divider(y);
 
-        y += 17;
+        y += 12;
 
-        text("Thank you for choosing MotoTrack.", MARGIN, y, {
+        const titleBottom = text(title, MARGIN, y, {
           size: 11,
           bold: true,
           align: "center",
         });
 
-        text("Your ride, our priority.", MARGIN, doc.y + 5, {
+        y = text(tagline, MARGIN, titleBottom + 4, {
           size: 9,
           color: COLORS.textSecondary,
           align: "center",
         });
-
-        y = doc.y + 12;
       };
 
       // ========================================
-      // FOOTER FOR ALL PAGES
+      // FOOTER
       // ========================================
 
       const drawFooters = () => {
@@ -745,16 +906,22 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
         for (let index = 0; index < pages.count; index++) {
           doc.switchToPage(pages.start + index);
 
-          const footerY = doc.page.height - 58;
+          const footerY = doc.page.height - 44;
 
-          divider(footerY - 8);
+          divider(footerY - 9);
+
+          const previousBottomMargin = doc.page.margins.bottom;
+
+          // Prevent PDFKit from automatically
+          // creating a page while drawing footer.
+          doc.page.margins.bottom = 0;
 
           doc
             .font(FONT.regular)
             .fontSize(8)
             .fillColor(COLORS.textSecondary)
             .text("This is a digitally generated invoice.", MARGIN, footerY, {
-              width: contentWidth - 80,
+              width: contentWidth - 90,
               lineBreak: false,
             });
 
@@ -764,16 +931,18 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
             .fillColor(COLORS.textSecondary)
             .text(
               `Page ${index + 1} of ${pages.count}`,
-              contentRight - 80,
+              contentRight - 90,
               footerY,
               {
-                width: 80,
+                width: 90,
                 align: "right",
                 lineBreak: false,
               },
             );
 
           doc.rect(0, doc.page.height - 5, pageWidth, 5).fill(COLORS.primary);
+
+          doc.page.margins.bottom = previousBottomMargin;
         }
       };
 
@@ -800,6 +969,7 @@ export const generateInvoicePdf = (data: InvoiceData): Promise<Buffer> => {
       doc.end();
     } catch (error) {
       doc.destroy();
+
       reject(error);
     }
   });
