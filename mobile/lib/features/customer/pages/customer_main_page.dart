@@ -21,18 +21,10 @@ class CustomerMainPage extends StatefulWidget {
 class _CustomerMainPageState extends State<CustomerMainPage> {
   int _currentIndex = 0;
 
-  // Customer navigation pages
-  final List<Widget> _pages = const [
-    CustomerHomePage(),
-    VehicleListPage(),
-    ServiceListPage(),
-    HistoryPage(),
-    ProfilePage(),
-  ];
-
-  // Change selected page
   void _onTabChanged(int index) {
     if (_currentIndex == index) return;
+
+    if (index < 0 || index > 4) return;
 
     setState(() {
       _currentIndex = index;
@@ -44,7 +36,23 @@ class _CustomerMainPageState extends State<CustomerMainPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
 
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          CustomerHomePage(
+            onNavigate: _onTabChanged,
+            isActive: _currentIndex == 0,
+          ),
+
+          const VehicleListPage(),
+
+          const ServiceListPage(),
+
+          const HistoryPage(),
+
+          const ProfilePage(),
+        ],
+      ),
 
       bottomNavigationBar: CustomerBottomNavigation(
         currentIndex: _currentIndex,
