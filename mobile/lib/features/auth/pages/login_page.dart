@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../widgets/auth_background.dart';
 
 import 'register_page.dart';
+import '../../../core/routes/auth_navigation.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -78,16 +79,21 @@ class _LoginPageState extends State<LoginPage>
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.success,
-            content: Text('Login successful as ${user.role}'),
-          ),
-        );
+      final role = user.role;
 
-      // Dashboard navigation will be added later.
+      if (role != 'admin' && role != 'customer') {
+        await AuthService.logout();
+
+        throw Exception('Invalid user role');
+      }
+
+      if (!mounted) return;
+
+      // Remove previous SnackBar
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+      // Navigate based on user role
+      AuthNavigation.navigateByRole(context, role!);
     } catch (error) {
       if (!mounted) return;
 
