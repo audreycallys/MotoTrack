@@ -1,0 +1,57 @@
+import '../../../core/network/api_service.dart';
+
+import '../models/service_order_model.dart';
+
+class ServiceOrderService {
+  ServiceOrderService._();
+
+  static const String _endpoint = '/api/service-orders';
+
+  // GET ALL SERVICE ORDERS
+  static Future<List<ServiceOrderModel>> getServiceOrders() async {
+    final response = await ApiService.get(_endpoint);
+
+    final data = response['data'] as List<dynamic>;
+
+    final orders = data
+        .map(
+          (item) => ServiceOrderModel.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
+
+    orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    return orders;
+  }
+
+  // GET ACTIVE SERVICE ORDERS
+  static Future<List<ServiceOrderModel>> getActiveServiceOrders() async {
+    final orders = await getServiceOrders();
+
+    return orders.where((order) => order.isActive).toList();
+  }
+
+  // GET SERVICE ORDER DETAIL
+  static Future<ServiceOrderModel> getServiceOrderById(int id) async {
+    final response = await ApiService.get('$_endpoint/$id');
+
+    return ServiceOrderModel.fromJson(
+      Map<String, dynamic>.from(response['data'] as Map),
+    );
+  }
+
+  // SUBMIT SERVICE REQUEST
+  static Future<void> createServiceOrder({
+    required int vehicleId,
+    required String complaint,
+    int? mileage,
+  }) async {
+    await ApiService.post(_endpoint, {
+      'vehicleId': vehicleId,
+      'complaint': complaint.trim(),
+      if (mileage != null) 'mileage': mileage,
+    });
+  }
+}

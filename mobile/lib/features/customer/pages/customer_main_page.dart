@@ -46,7 +46,12 @@ class _CustomerMainPageState extends State<CustomerMainPage> {
 
           VehicleListPage(isActive: _currentIndex == 1),
 
-          const ServiceListPage(),
+          ServiceListPage(
+            isActive: _currentIndex == 2,
+            onNavigateToVehicles: () {
+              _onTabChanged(1);
+            },
+          ),
 
           const HistoryPage(),
 
