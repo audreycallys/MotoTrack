@@ -167,35 +167,55 @@ class HomeHeader extends StatelessWidget {
     );
   }
 
+  // ========================================
+  // PROFILE AVATAR
+  // ========================================
+
   Widget _buildProfileAvatar() {
     return Semantics(
       button: true,
       label: 'Open profile',
+
       child: Material(
-        color: AppColors.white.withValues(alpha: 0.14),
+        color: Colors.transparent,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
+
         child: InkWell(
           onTap: onProfileTap,
+          customBorder: const CircleBorder(),
+
+          hoverColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          splashColor: AppColors.primary.withValues(alpha: 0.12),
+
           child: Container(
             width: AppConstants.avatarSize,
             height: AppConstants.avatarSize,
+
+            padding: const EdgeInsets.all(3.5),
+
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.white.withValues(alpha: 0.25),
-              ),
+
+              border: Border.all(color: AppColors.primary, width: 1.5),
             ),
+
             child: ClipOval(
-              child: profile.hasProfileImage
-                  ? Image.network(
-                      profile.profileImageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) {
-                        return _fallbackAvatar();
-                      },
-                    )
-                  : _fallbackAvatar(),
+              child: ColoredBox(
+                color: AppColors.white.withValues(alpha: 0.14),
+
+                child: profile.hasProfileImage
+                    ? Image.network(
+                        profile.profileImageUrl!,
+                        fit: BoxFit.cover,
+
+                        errorBuilder: (_, __, ___) {
+                          return _fallbackAvatar();
+                        },
+                      )
+                    : _fallbackAvatar(),
+              ),
             ),
           ),
         ),
@@ -203,11 +223,17 @@ class HomeHeader extends StatelessWidget {
     );
   }
 
+  // ========================================
+  // DEFAULT AVATAR
+  // ========================================
+
   Widget _fallbackAvatar() {
-    return const Icon(
-      Icons.person_outline_rounded,
-      color: AppColors.white,
-      size: 23,
+    return const Center(
+      child: Icon(
+        Icons.person_outline_rounded,
+        color: AppColors.white,
+        size: 21,
+      ),
     );
   }
 }
