@@ -186,6 +186,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
       builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: AppColors.white,
+          surfaceTintColor: Colors.transparent,
 
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.modalRadius),
@@ -199,10 +200,56 @@ class _VehicleListPageState extends State<VehicleListPage> {
 
           title: const Text('Delete Motorcycle?', textAlign: TextAlign.center),
 
-          content: Text(
-            'Are you sure you want to remove '
-            '${vehicle.fullName} from your garage?',
-            textAlign: TextAlign.center,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Are you sure you want to remove '
+                '${vehicle.fullName} from your garage?',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: AppConstants.fontSm,
+                  height: 1.6,
+                ),
+              ),
+
+              const SizedBox(height: AppConstants.spacingMd),
+
+              Container(
+                padding: const EdgeInsets.all(AppConstants.spacingSmd),
+                decoration: BoxDecoration(
+                  color: AppColors.softSurface,
+                  borderRadius: BorderRadius.circular(AppConstants.smallRadius),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: AppColors.textSecondary,
+                      size: 20,
+                    ),
+
+                    SizedBox(width: AppConstants.spacingSm),
+
+                    Expanded(
+                      child: Text(
+                        'Your service history and invoices '
+                        'will remain available. Motorcycles '
+                        'with active service orders cannot '
+                        'be deleted.',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: AppConstants.fontXs,
+                          height: 1.6,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
 
           actionsAlignment: MainAxisAlignment.center,
@@ -212,7 +259,6 @@ class _VehicleListPageState extends State<VehicleListPage> {
               onPressed: () {
                 Navigator.pop(dialogContext, false);
               },
-
               child: const Text(
                 'Cancel',
                 style: TextStyle(color: AppColors.textSecondary),
@@ -222,14 +268,12 @@ class _VehicleListPageState extends State<VehicleListPage> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.error,
-
+                foregroundColor: AppColors.white,
                 minimumSize: const Size(100, AppConstants.compactButtonHeight),
               ),
-
               onPressed: () {
                 Navigator.pop(dialogContext, true);
               },
-
               child: const Text('Delete'),
             ),
           ],
@@ -262,7 +306,7 @@ class _VehicleListPageState extends State<VehicleListPage> {
         _vehicles.removeWhere((item) => item.id == vehicle.id);
       });
 
-      _showMessage('Motorcycle deleted successfully.');
+      _showMessage('Motorcycle removed from your garage successfully.');
 
       await _loadVehicles(showLoading: false);
     } on ApiException catch (error) {
@@ -270,6 +314,17 @@ class _VehicleListPageState extends State<VehicleListPage> {
 
       if (error.statusCode == 401) {
         await _handleExpiredSession();
+        return;
+      }
+
+      // Vehicle still has an active service order.
+      if (error.statusCode == 409) {
+        _showMessage(
+          'This motorcycle cannot be deleted because '
+          'it still has an active service order.',
+          isError: true,
+        );
+
         return;
       }
 

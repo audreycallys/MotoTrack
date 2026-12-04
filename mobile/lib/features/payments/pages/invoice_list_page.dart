@@ -77,7 +77,8 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
       ]);
 
       final orders = results[0] as List<ServiceOrderModel>;
-      final vehicles = results[1] as List<VehicleModel>;
+
+      final activeVehicles = results[1] as List<VehicleModel>;
 
       final invoices = orders.where((order) {
         final number = order.invoiceNumber;
@@ -89,11 +90,17 @@ class _InvoiceListPageState extends State<InvoiceListPage> {
 
       invoices.sort((a, b) => b.invoiceIssuedAt!.compareTo(a.invoiceIssuedAt!));
 
+      // Resolve vehicles associated with issued invoices.
+      final vehicleReferences = await VehicleService.getVehiclesForOrders(
+        vehicleIds: invoices.map((order) => order.vehicleId),
+        activeVehicles: activeVehicles,
+      );
+
       if (!mounted) return;
 
       setState(() {
         _invoices = invoices;
-        _vehicles = vehicles;
+        _vehicles = vehicleReferences;
         _errorMessage = null;
       });
     } on ApiException catch (error) {

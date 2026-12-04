@@ -38,6 +38,8 @@ class _ServiceListPageState extends State<ServiceListPage> {
 
   List<VehicleModel> _vehicles = [];
 
+  List<VehicleModel> _vehicleReferences = [];
+
   bool _isLoading = true;
   bool _isLoadingRequest = false;
   bool _isOpeningRequest = false;
@@ -82,12 +84,24 @@ class _ServiceListPageState extends State<ServiceListPage> {
         VehicleService.getVehicles(),
       ]);
 
+      final orders = results[0] as List<ServiceOrderModel>;
+
+      final vehicles = results[1] as List<VehicleModel>;
+
+      // Resolve active and archived vehicle references.
+      final vehicleReferences = await VehicleService.getVehiclesForOrders(
+        vehicleIds: orders.map((order) => order.vehicleId),
+        activeVehicles: vehicles,
+      );
+
       if (!mounted) return;
 
       setState(() {
-        _orders = results[0] as List<ServiceOrderModel>;
+        _orders = orders;
 
-        _vehicles = results[1] as List<VehicleModel>;
+        _vehicles = vehicles;
+
+        _vehicleReferences = vehicleReferences;
 
         _errorMessage = null;
       });
@@ -143,7 +157,15 @@ class _ServiceListPageState extends State<ServiceListPage> {
   }
 
   VehicleModel? _findVehicle(int vehicleId) {
+    // Search active vehicles.
     for (final vehicle in _vehicles) {
+      if (vehicle.id == vehicleId) {
+        return vehicle;
+      }
+    }
+
+    // Search archived vehicle references.
+    for (final vehicle in _vehicleReferences) {
       if (vehicle.id == vehicleId) {
         return vehicle;
       }

@@ -99,12 +99,22 @@ class _HistoryPageState extends State<HistoryPage> {
         VehicleService.getVehicles(),
       ]);
 
+      final history = results[0] as List<ServiceOrderModel>;
+
+      final activeVehicles = results[1] as List<VehicleModel>;
+
+      // Resolve active and archived vehicle references.
+      final vehicleReferences = await VehicleService.getVehiclesForOrders(
+        vehicleIds: history.map((order) => order.vehicleId),
+        activeVehicles: activeVehicles,
+      );
+
       if (!mounted) return;
 
       setState(() {
-        _history = results[0] as List<ServiceOrderModel>;
+        _history = history;
 
-        _vehicles = results[1] as List<VehicleModel>;
+        _vehicles = vehicleReferences;
 
         _hasLoaded = true;
         _errorMessage = null;
