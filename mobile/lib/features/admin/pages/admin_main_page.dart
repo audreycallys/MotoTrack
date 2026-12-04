@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 
 import '../../profile/pages/profile_page.dart';
+import '../../services/pages/admin_service_list_page.dart';
 
 import '../widgets/admin_bottom_navigation.dart';
 import '../widgets/admin_placeholder_page.dart';
@@ -36,11 +37,13 @@ class _AdminMainPageState extends State<AdminMainPage> {
         index: _currentIndex,
 
         children: [
+          // HOME
           AdminDashboardPage(
             isActive: _currentIndex == 0,
             onNavigate: _onTabChanged,
           ),
 
+          // ORDERS
           const AdminPlaceholderPage(
             eyebrow: 'WORKSHOP OPERATIONS',
             title: 'Orders',
@@ -49,14 +52,10 @@ class _AdminMainPageState extends State<AdminMainPage> {
             message: 'Service Order Management',
           ),
 
-          const AdminPlaceholderPage(
-            eyebrow: 'SERVICE CATALOG',
-            title: 'Services',
-            subtitle: 'Manage workshop services and pricing.',
-            icon: Icons.build_outlined,
-            message: 'Master Service Management',
-          ),
+          // SERVICES
+          AdminServiceListPage(isActive: _currentIndex == 2),
 
+          // PAYMENTS
           const AdminPlaceholderPage(
             eyebrow: 'WORKSHOP FINANCE',
             title: 'Payments',
@@ -65,6 +64,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
             message: 'Payment Management',
           ),
 
+          // PROFILE
           ProfilePage(isActive: _currentIndex == 4),
         ],
       ),

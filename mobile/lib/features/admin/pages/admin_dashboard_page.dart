@@ -7,8 +7,9 @@ import '../../../core/network/api_service.dart';
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
 
-import '../models/admin_dashboard_model.dart';
+import '../../services/pages/service_form_page.dart';
 
+import '../models/admin_dashboard_model.dart';
 import '../services/admin_dashboard_service.dart';
 
 import '../widgets/admin_home_header.dart';
@@ -32,6 +33,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
+  bool _isOpeningServiceForm = false;
 
   String? _errorMessage;
 
@@ -112,8 +114,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       return;
     }
 
+    _showMessage(message, isError: true);
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+      SnackBar(
+        backgroundColor: isError ? AppColors.error : AppColors.success,
+
+        content: Text(message),
+      ),
     );
   }
 
@@ -124,9 +134,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
     Navigator.pushAndRemoveUntil(
       context,
-
       MaterialPageRoute(builder: (_) => const LoginPage()),
-
       (route) => false,
     );
   }
@@ -137,6 +145,31 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   void _navigateTo(int index) {
     widget.onNavigate?.call(index);
+  }
+
+  // ========================================
+  // QUICK ACTION - ADD SERVICE
+  // ========================================
+
+  Future<void> _openAddService() async {
+    if (_isOpeningServiceForm) return;
+
+    _isOpeningServiceForm = true;
+
+    try {
+      final result = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const ServiceFormPage()),
+      );
+
+      if (!mounted) return;
+
+      if (result == true) {
+        _showMessage('Service created successfully');
+      }
+    } finally {
+      _isOpeningServiceForm = false;
+    }
   }
 
   // ========================================
@@ -186,6 +219,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
 
               children: [
+                // HEADER & REVENUE
                 AdminHomeHeader(
                   profile: dashboard.profile,
 
@@ -198,6 +232,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   ),
                 ),
 
+                // DASHBOARD CONTENT
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppConstants.screenPadding,
@@ -210,6 +245,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
 
                     children: [
+                      // SERVICE OVERVIEW
                       AdminServiceOverview(
                         newRequests: dashboard.newRequests,
 
@@ -230,10 +266,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                       const SizedBox(height: AppConstants.sectionSpacing),
 
+                      // QUICK ACTIONS
                       AdminQuickActions(
                         onRequestsTap: () => _navigateTo(1),
 
-                        onAddServiceTap: () => _navigateTo(2),
+                        onAddServiceTap: _openAddService,
 
                         onRecordCashTap: () => _navigateTo(3),
 
@@ -242,6 +279,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                       const SizedBox(height: AppConstants.sectionSpacing),
 
+                      // INCOMING REQUESTS
                       _buildIncomingRequests(dashboard),
 
                       const SizedBox(height: AppConstants.spacingSm),
