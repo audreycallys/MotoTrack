@@ -2,7 +2,7 @@ import '../../../core/network/api_service.dart';
 import '../models/user_model.dart';
 
 class AuthService {
-  // Register Customer
+  // REGISTER CUSTOMER
   static Future<UserModel> register({
     required String name,
     required String email,
@@ -19,7 +19,7 @@ class AuthService {
     return UserModel.fromJson(response['data']['user']);
   }
 
-  // Login Customer or Admin
+  // LOGIN CUSTOMER OR ADMIN
   static Future<UserModel> login({
     required String email,
     required String password,
@@ -43,19 +43,30 @@ class AuthService {
     return user;
   }
 
-  // Get Current Authenticated User
+  // GET CURRENT USER
   static Future<Map<String, dynamic>> getCurrentUser() async {
     final response = await ApiService.get('/api/auth/me');
 
     return Map<String, dynamic>.from(response['data']);
   }
 
-  // Get Saved Token
+  // CHANGE PASSWORD
+  static Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await ApiService.patch('/api/auth/change-password', {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+  }
+
+  // GET SAVED TOKEN
   static Future<String?> getToken() async {
     return await ApiService.getToken();
   }
 
-  // Logout
+  // LOGOUT
   static Future<void> logout() async {
     await ApiService.removeToken();
   }

@@ -41,6 +41,9 @@ dependencies:
   flutter_svg: ^2.2.3
   lottie: ^3.3.1
   intl: ^0.20.2
+  url_launcher: ^6.3.2
+  printing: ^5.14.3
+  image_picker: ^1.2.1
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +73,7 @@ flutter:
   assets:
     - assets/logos/
     - assets/animations/
+    - assets/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
