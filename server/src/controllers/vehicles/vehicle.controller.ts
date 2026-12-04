@@ -1,7 +1,10 @@
 import type { Request, Response } from "express";
+
 import { db } from "../../config/db";
-import { eq, and } from "drizzle-orm";
-import { vehiclesTable } from "../../config/schema";
+
+import { eq, and, notInArray } from "drizzle-orm";
+
+import { vehiclesTable, serviceOrdersTable } from "../../config/schema";
 
 import {
   createVehicleSchema,
@@ -81,7 +84,7 @@ export class VehicleController {
     }
   };
 
-  // GET ALL MY VEHICLES
+  // GET ALL MY ACTIVE VEHICLES
   getVehicles = async (req: Request, res: Response) => {
     try {
       if (!req.user) {
@@ -114,6 +117,7 @@ export class VehicleController {
   };
 
   // GET VEHICLE BY ID
+  // Includes inactive vehicles for service history and invoices.
   getVehicleById = async (req: Request, res: Response) => {
     try {
       const validation = vehicleIdSchema.safeParse(req.params);
@@ -136,7 +140,6 @@ export class VehicleController {
         where: and(
           eq(vehiclesTable.id, validation.data.id),
           eq(vehiclesTable.userId, req.user.id),
-          eq(vehiclesTable.isActive, true),
         ),
       });
 
@@ -162,7 +165,7 @@ export class VehicleController {
     }
   };
 
-  // UPDATE VEHICLE
+  // UPDATE ACTIVE VEHICLE
   updateVehicle = async (req: Request, res: Response) => {
     try {
       const idValidation = vehicleIdSchema.safeParse(req.params);
@@ -290,6 +293,43 @@ export class VehicleController {
         });
       }
 
+      const vehicleId = validation.data.id;
+      const userId = req.user.id;
+
+      // Check vehicle ownership and active status.
+      const existingVehicle = await db.query.vehiclesTable.findFirst({
+        where: and(
+          eq(vehiclesTable.id, vehicleId),
+          eq(vehiclesTable.userId, userId),
+          eq(vehiclesTable.isActive, true),
+        ),
+      });
+
+      if (!existingVehicle) {
+        return res.status(404).json({
+          success: false,
+          message: "Vehicle not found",
+        });
+      }
+
+      // Check whether the vehicle has an active service order.
+      // Only handed_over and cancelled are terminal statuses.
+      const activeServiceOrder = await db.query.serviceOrdersTable.findFirst({
+        where: and(
+          eq(serviceOrdersTable.vehicleId, vehicleId),
+          notInArray(serviceOrdersTable.status, ["handed_over", "cancelled"]),
+        ),
+      });
+
+      if (activeServiceOrder) {
+        return res.status(409).json({
+          success: false,
+          message:
+            "Cannot delete vehicle while it has an active service order.",
+        });
+      }
+
+      // Soft delete to preserve service history and invoices.
       const [deletedVehicle] = await db
         .update(vehiclesTable)
         .set({
@@ -297,8 +337,8 @@ export class VehicleController {
         })
         .where(
           and(
-            eq(vehiclesTable.id, validation.data.id),
-            eq(vehiclesTable.userId, req.user.id),
+            eq(vehiclesTable.id, vehicleId),
+            eq(vehiclesTable.userId, userId),
             eq(vehiclesTable.isActive, true),
           ),
         )
