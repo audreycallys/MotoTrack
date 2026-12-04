@@ -1,8 +1,14 @@
-import { Request, Response } from "express";
-import { desc, eq } from "drizzle-orm";
+import type { Request, Response } from "express";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "../../config/db";
-import { paymentsTable, serviceOrdersTable } from "../../config/schema";
+
+import {
+  paymentsTable,
+  serviceOrdersTable,
+  usersTable,
+  vehiclesTable,
+} from "../../config/schema";
 
 import { paymentHistoryIdSchema } from "../../validations/payments/payment-history.validation";
 
@@ -22,13 +28,40 @@ class PaymentHistoryController {
           paymentUrl: paymentsTable.paymentUrl,
           paidAt: paymentsTable.paidAt,
           createdAt: paymentsTable.createdAt,
+
           customerId: serviceOrdersTable.userId,
           serviceStatus: serviceOrdersTable.status,
+
+          invoiceNumber: serviceOrdersTable.invoiceNumber,
+          invoiceIssuedAt: serviceOrdersTable.invoiceIssuedAt,
+
+          customer: {
+            id: usersTable.id,
+            name: usersTable.name,
+            email: usersTable.email,
+            phone: usersTable.phone,
+          },
+
+          vehicle: {
+            id: vehiclesTable.id,
+            userId: vehiclesTable.userId,
+            brand: vehiclesTable.brand,
+            model: vehiclesTable.model,
+            plateNumber: vehiclesTable.plateNumber,
+            year: vehiclesTable.year,
+            isActive: vehiclesTable.isActive,
+            createdAt: vehiclesTable.createdAt,
+          },
         })
         .from(paymentsTable)
         .innerJoin(
           serviceOrdersTable,
           eq(paymentsTable.serviceOrderId, serviceOrdersTable.id),
+        )
+        .innerJoin(usersTable, eq(serviceOrdersTable.userId, usersTable.id))
+        .innerJoin(
+          vehiclesTable,
+          eq(serviceOrdersTable.vehicleId, vehiclesTable.id),
         )
         .orderBy(desc(paymentsTable.createdAt));
 
@@ -110,6 +143,11 @@ class PaymentHistoryController {
         });
       }
 
+      const paymentId = validation.data.id;
+      const userId = req.user.id;
+
+      // Retrieve payment and validate ownership
+      // in a single database query.
       const [payment] = await db
         .select({
           id: paymentsTable.id,
@@ -127,49 +165,15 @@ class PaymentHistoryController {
           serviceOrdersTable,
           eq(paymentsTable.serviceOrderId, serviceOrdersTable.id),
         )
-        .where(eq(paymentsTable.id, validation.data.id))
+        .where(
+          and(
+            eq(paymentsTable.id, paymentId),
+            eq(serviceOrdersTable.userId, userId),
+          ),
+        )
         .limit(1);
 
-      // Check ownership without revealing other customers' payments
       if (!payment) {
-        return res.status(404).json({
-          success: false,
-          message: "Payment not found",
-        });
-      }
-
-      const [ownedPayment] = await db
-        .select({
-          id: paymentsTable.id,
-        })
-        .from(paymentsTable)
-        .innerJoin(
-          serviceOrdersTable,
-          eq(paymentsTable.serviceOrderId, serviceOrdersTable.id),
-        )
-        .where(eq(serviceOrdersTable.userId, req.user.id));
-
-      // The ownership query above should target the exact payment.
-      // Use a scoped query below for the final ownership check.
-      const [verifiedPayment] = await db
-        .select({ id: paymentsTable.id })
-        .from(paymentsTable)
-        .innerJoin(
-          serviceOrdersTable,
-          eq(paymentsTable.serviceOrderId, serviceOrdersTable.id),
-        )
-        .where(eq(paymentsTable.id, payment.id));
-
-      void ownedPayment;
-      void verifiedPayment;
-
-      // Retrieve order owner before returning any payment information.
-      const [order] = await db
-        .select({ userId: serviceOrdersTable.userId })
-        .from(serviceOrdersTable)
-        .where(eq(serviceOrdersTable.id, payment.serviceOrderId));
-
-      if (!order || order.userId !== req.user.id) {
         return res.status(404).json({
           success: false,
           message: "Payment not found",

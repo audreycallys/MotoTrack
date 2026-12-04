@@ -7,6 +7,8 @@ import {
   serviceUpdatesTable,
   servicesTable,
   serviceOrderItemsTable,
+  usersTable,
+  vehiclesTable,
 } from "../../config/schema";
 
 import {
@@ -26,9 +28,41 @@ export class AdminServiceOrderController {
   // GET ALL SERVICE ORDERS
   getAllServiceOrders = async (req: Request, res: Response) => {
     try {
-      const orders = await db.query.serviceOrdersTable.findMany({
-        orderBy: [desc(serviceOrdersTable.createdAt)],
-      });
+      const rows = await db
+        .select({
+          order: serviceOrdersTable,
+
+          customer: {
+            id: usersTable.id,
+            name: usersTable.name,
+            email: usersTable.email,
+            phone: usersTable.phone,
+          },
+
+          vehicle: {
+            id: vehiclesTable.id,
+            userId: vehiclesTable.userId,
+            brand: vehiclesTable.brand,
+            model: vehiclesTable.model,
+            plateNumber: vehiclesTable.plateNumber,
+            year: vehiclesTable.year,
+            isActive: vehiclesTable.isActive,
+            createdAt: vehiclesTable.createdAt,
+          },
+        })
+        .from(serviceOrdersTable)
+        .innerJoin(usersTable, eq(serviceOrdersTable.userId, usersTable.id))
+        .innerJoin(
+          vehiclesTable,
+          eq(serviceOrdersTable.vehicleId, vehiclesTable.id),
+        )
+        .orderBy(desc(serviceOrdersTable.createdAt));
+
+      const orders = rows.map(({ order, customer, vehicle }) => ({
+        ...order,
+        customer,
+        vehicle,
+      }));
 
       return res.status(200).json({
         success: true,
@@ -57,21 +91,59 @@ export class AdminServiceOrderController {
         });
       }
 
-      const order = await db.query.serviceOrdersTable.findFirst({
-        where: eq(serviceOrdersTable.id, validation.data.id),
-      });
+      const orderId = validation.data.id;
 
-      if (!order) {
+      const [result] = await db
+        .select({
+          order: serviceOrdersTable,
+
+          customer: {
+            id: usersTable.id,
+            name: usersTable.name,
+            email: usersTable.email,
+            phone: usersTable.phone,
+          },
+
+          vehicle: {
+            id: vehiclesTable.id,
+            userId: vehiclesTable.userId,
+            brand: vehiclesTable.brand,
+            model: vehiclesTable.model,
+            plateNumber: vehiclesTable.plateNumber,
+            year: vehiclesTable.year,
+            isActive: vehiclesTable.isActive,
+            createdAt: vehiclesTable.createdAt,
+          },
+        })
+        .from(serviceOrdersTable)
+        .innerJoin(usersTable, eq(serviceOrdersTable.userId, usersTable.id))
+        .innerJoin(
+          vehiclesTable,
+          eq(serviceOrdersTable.vehicleId, vehiclesTable.id),
+        )
+        .where(eq(serviceOrdersTable.id, orderId))
+        .limit(1);
+
+      if (!result) {
         return res.status(404).json({
           success: false,
           message: "Service order not found",
         });
       }
 
+      const items = await db.query.serviceOrderItemsTable.findMany({
+        where: eq(serviceOrderItemsTable.serviceOrderId, orderId),
+      });
+
       return res.status(200).json({
         success: true,
         message: "Service order retrieved successfully",
-        data: order,
+        data: {
+          ...result.order,
+          customer: result.customer,
+          vehicle: result.vehicle,
+          items,
+        },
       });
     } catch (error) {
       console.error("Get service order error:", error);
