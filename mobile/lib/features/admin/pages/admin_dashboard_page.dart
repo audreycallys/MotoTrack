@@ -2,19 +2,178 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/network/api_service.dart';
 
-class AdminDashboardPage extends StatelessWidget {
+import '../../auth/pages/login_page.dart';
+import '../../auth/services/auth_service.dart';
+
+import '../models/admin_dashboard_model.dart';
+
+import '../services/admin_dashboard_service.dart';
+
+import '../widgets/admin_home_header.dart';
+import '../widgets/admin_revenue_card.dart';
+import '../widgets/admin_service_overview.dart';
+import '../widgets/admin_quick_actions.dart';
+import '../widgets/admin_incoming_request_card.dart';
+
+class AdminDashboardPage extends StatefulWidget {
   final bool isActive;
   final ValueChanged<int>? onNavigate;
 
   const AdminDashboardPage({super.key, this.isActive = true, this.onNavigate});
 
   @override
+  State<AdminDashboardPage> createState() => _AdminDashboardPageState();
+}
+
+class _AdminDashboardPageState extends State<AdminDashboardPage> {
+  AdminDashboardModel? _dashboard;
+
+  bool _isLoading = true;
+  bool _isLoadingRequest = false;
+
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.isActive) {
+      _loadDashboard();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminDashboardPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.isActive && !oldWidget.isActive) {
+      _loadDashboard();
+    }
+  }
+
+  // ========================================
+  // LOAD DASHBOARD
+  // ========================================
+
+  Future<void> _loadDashboard() async {
+    if (_isLoadingRequest) return;
+
+    setState(() {
+      _isLoadingRequest = true;
+      _isLoading = _dashboard == null;
+      _errorMessage = null;
+    });
+
+    try {
+      final dashboard = await AdminDashboardService.getDashboard();
+
+      if (!mounted) return;
+
+      setState(() {
+        _dashboard = dashboard;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.statusCode == 401) {
+        await _handleSessionExpired();
+        return;
+      }
+
+      _handleLoadError(error.message);
+    } catch (error) {
+      if (!mounted) return;
+
+      debugPrint('Admin dashboard error: $error');
+
+      _handleLoadError('Failed to load dashboard. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isLoadingRequest = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // ERROR HANDLING
+  // ========================================
+
+  void _handleLoadError(String message) {
+    if (_dashboard == null) {
+      setState(() {
+        _errorMessage = message;
+      });
+
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+    );
+  }
+
+  Future<void> _handleSessionExpired() async {
+    await AuthService.logout();
+
+    if (!mounted) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+
+      (route) => false,
+    );
+  }
+
+  // ========================================
+  // NAVIGATION
+  // ========================================
+
+  void _navigateTo(int index) {
+    widget.onNavigate?.call(index);
+  }
+
+  // ========================================
+  // BUILD PAGE
+  // ========================================
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.dashboardBackground,
 
-      body: SingleChildScrollView(
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading && _dashboard == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (_errorMessage != null && _dashboard == null) {
+      return _buildErrorState();
+    }
+
+    final dashboard = _dashboard;
+
+    if (dashboard == null) {
+      return _buildErrorState();
+    }
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: _loadDashboard,
+
+      child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
 
         child: Center(
@@ -27,55 +186,65 @@ class AdminDashboardPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
 
               children: [
-                _buildHeader(),
+                AdminHomeHeader(
+                  profile: dashboard.profile,
+
+                  onProfileTap: () => _navigateTo(4),
+
+                  child: AdminRevenueCard(
+                    todayRevenue: dashboard.todayRevenue,
+                    activeOrders: dashboard.activeOrders,
+                    completedToday: dashboard.completedToday,
+                  ),
+                ),
 
                 Padding(
-                  padding: const EdgeInsets.all(AppConstants.screenPadding),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.screenPadding,
+                    AppConstants.spacingXs,
+                    AppConstants.screenPadding,
+                    AppConstants.sectionSpacing,
+                  ),
 
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
 
                     children: [
-                      const Text(
-                        'Workshop Management',
+                      AdminServiceOverview(
+                        newRequests: dashboard.newRequests,
 
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: AppConstants.fontLg,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
+                        awaitingApproval: dashboard.awaitingApproval,
 
-                      const SizedBox(height: AppConstants.spacingMd),
+                        inProgress: dashboard.inProgress,
 
-                      _buildManagementCard(
-                        icon: Icons.assignment_outlined,
-                        title: 'Service Orders',
-                        subtitle:
-                            'Manage incoming requests and service progress.',
-                        onTap: () => onNavigate?.call(1),
-                      ),
+                        readyForPickup: dashboard.readyForPickup,
 
-                      const SizedBox(height: AppConstants.spacingSmd),
+                        onNewRequestsTap: () => _navigateTo(1),
 
-                      _buildManagementCard(
-                        icon: Icons.build_outlined,
-                        title: 'Master Services',
-                        subtitle: 'Manage service catalog and pricing.',
-                        onTap: () => onNavigate?.call(2),
-                      ),
+                        onAwaitingApprovalTap: () => _navigateTo(1),
 
-                      const SizedBox(height: AppConstants.spacingSmd),
+                        onInProgressTap: () => _navigateTo(1),
 
-                      _buildManagementCard(
-                        icon: Icons.account_balance_wallet_outlined,
-                        title: 'Payments',
-                        subtitle: 'Manage transactions and invoices.',
-                        onTap: () => onNavigate?.call(3),
+                        onReadyForPickupTap: () => _navigateTo(1),
                       ),
 
                       const SizedBox(height: AppConstants.sectionSpacing),
+
+                      AdminQuickActions(
+                        onRequestsTap: () => _navigateTo(1),
+
+                        onAddServiceTap: () => _navigateTo(2),
+
+                        onRecordCashTap: () => _navigateTo(3),
+
+                        onInvoicesTap: () => _navigateTo(3),
+                      ),
+
+                      const SizedBox(height: AppConstants.sectionSpacing),
+
+                      _buildIncomingRequests(dashboard),
+
+                      const SizedBox(height: AppConstants.spacingSm),
                     ],
                   ),
                 ),
@@ -88,295 +257,209 @@ class AdminDashboardPage extends StatelessWidget {
   }
 
   // ========================================
-  // ADMIN HEADER
+  // INCOMING REQUESTS
   // ========================================
 
-  Widget _buildHeader() {
-    return Stack(
+  Widget _buildIncomingRequests(AdminDashboardModel dashboard) {
+    final requests = dashboard.incomingRequests;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+
       children: [
-        Positioned.fill(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const ColoredBox(color: AppColors.dark),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Incoming Requests',
 
-              Image.asset(
-                AppConstants.automotiveHeader,
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-                errorBuilder: (_, __, ___) {
-                  return const SizedBox.shrink();
-                },
-              ),
-
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-
-                    colors: [
-                      Color(0xD9111827),
-                      Color(0x66111827),
-                      Color(0x33111827),
-                    ],
-
-                    stops: [0, 0.6, 1],
-                  ),
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: AppConstants.fontLg,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.3,
                 ),
               ),
-
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-
-                    colors: [
-                      Colors.transparent,
-                      Colors.transparent,
-                      AppColors.dashboardBackground.withValues(alpha: 0.5),
-                      AppColors.dashboardBackground,
-                    ],
-
-                    stops: const [0, 0.45, 0.82, 1],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        SafeArea(
-          bottom: false,
-
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppConstants.screenPadding,
-              AppConstants.spacingMd,
-              AppConstants.screenPadding,
-              AppConstants.spacingXl,
             ),
 
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            TextButton(
+              onPressed: () => _navigateTo(1),
 
-              children: [
-                Row(
-                  children: [
-                    Image.asset(
-                      AppConstants.logoDarkVariant,
-                      width: 30,
-                      height: 25,
-                      fit: BoxFit.contain,
-                    ),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
 
-                    const SizedBox(width: AppConstants.spacingSm),
-
-                    const Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Moto',
-                              style: TextStyle(color: AppColors.white),
-                            ),
-                            TextSpan(
-                              text: 'Track',
-                              style: TextStyle(color: AppColors.primary),
-                            ),
-                          ],
-                        ),
-
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-                    ),
-
-                    _buildProfileButton(),
-                  ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppConstants.spacingSm,
                 ),
 
-                const SizedBox(height: AppConstants.spacingLg),
+                minimumSize: const Size(0, 36),
+              ),
 
-                const Text(
-                  'WORKSHOP MANAGEMENT',
+              child: const Text(
+                'View All',
 
-                  style: TextStyle(
-                    color: AppColors.automotiveHighlight,
-                    fontSize: AppConstants.fontXs,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                  ),
+                style: TextStyle(
+                  fontSize: AppConstants.fontSm,
+                  fontWeight: FontWeight.w600,
                 ),
+              ),
+            ),
+          ],
+        ),
 
-                const SizedBox(height: AppConstants.spacingSm),
+        const SizedBox(height: AppConstants.spacingSm),
 
-                const Text(
-                  'Hello, Admin!',
+        if (requests.isEmpty)
+          _buildEmptyRequests()
+        else
+          ...requests.map(
+            (request) => Padding(
+              padding: const EdgeInsets.only(bottom: AppConstants.spacingSmd),
 
-                  style: TextStyle(
-                    color: AppColors.white,
-                    fontSize: AppConstants.fontGreeting,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.7,
-                  ),
-                ),
+              child: AdminIncomingRequestCard(
+                request: request,
 
-                const SizedBox(height: AppConstants.spacingXs),
-
-                const Text(
-                  'Manage your workshop operations.',
-
-                  style: TextStyle(
-                    color: AppColors.textOnDark,
-                    fontSize: AppConstants.fontSm,
-                    height: 1.5,
-                  ),
-                ),
-
-                const SizedBox(height: AppConstants.spacingLg),
-              ],
+                onTap: () => _navigateTo(1),
+              ),
             ),
           ),
-        ),
       ],
     );
   }
 
   // ========================================
-  // PROFILE BUTTON
+  // EMPTY REQUESTS
   // ========================================
 
-  Widget _buildProfileButton() {
-    return Semantics(
-      button: true,
-      label: 'Open profile',
+  Widget _buildEmptyRequests() {
+    return Container(
+      width: double.infinity,
 
-      child: Material(
-        color: Colors.transparent,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(AppConstants.spacingLg),
 
-        child: InkWell(
-          onTap: onNavigate == null ? null : () => onNavigate!(4),
+      decoration: BoxDecoration(
+        color: AppColors.white,
 
-          customBorder: const CircleBorder(),
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
 
-          child: Container(
-            width: AppConstants.avatarSize,
-            height: AppConstants.avatarSize,
+        border: Border.all(color: AppColors.subtleBorder),
+      ),
 
-            padding: const EdgeInsets.all(3.5),
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
 
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
+              color: AppColors.primarySoft,
               shape: BoxShape.circle,
-
-              border: Border.all(color: AppColors.primary, width: 1.5),
             ),
 
-            child: ClipOval(
-              child: ColoredBox(
-                color: AppColors.white.withValues(alpha: 0.14),
-
-                child: const Icon(
-                  Icons.person_outline_rounded,
-                  color: AppColors.white,
-                  size: 21,
-                ),
-              ),
+            child: const Icon(
+              Icons.inbox_outlined,
+              color: AppColors.primary,
+              size: 28,
             ),
           ),
-        ),
+
+          const SizedBox(height: AppConstants.spacingMd),
+
+          const Text(
+            'No New Requests',
+
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: AppConstants.fontMd,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+
+          const SizedBox(height: AppConstants.spacingSm),
+
+          const Text(
+            'New service requests from customers '
+            'will appear here.',
+
+            textAlign: TextAlign.center,
+
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppConstants.fontSm,
+              height: 1.5,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   // ========================================
-  // MANAGEMENT CARD
+  // ERROR STATE
   // ========================================
 
-  Widget _buildManagementCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: AppColors.white,
-      surfaceTintColor: Colors.transparent,
+  Widget _buildErrorState() {
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppConstants.defaultPadding),
 
-      borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
 
-      child: InkWell(
-        onTap: onTap,
-
-        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-
-        hoverColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-
-        splashColor: AppColors.primary.withValues(alpha: 0.06),
-
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.cardPadding),
-
-          child: Row(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 72,
+                height: 72,
 
-                decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
-
-                  borderRadius: BorderRadius.circular(AppConstants.iconRadius),
+                decoration: const BoxDecoration(
+                  color: AppColors.errorSoft,
+                  shape: BoxShape.circle,
                 ),
 
-                child: Icon(icon, color: AppColors.primary, size: 24),
-              ),
-
-              const SizedBox(width: AppConstants.spacingSmd),
-
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-
-                  children: [
-                    Text(
-                      title,
-
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: AppConstants.fontMd,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-
-                    const SizedBox(height: AppConstants.spacingXs),
-
-                    Text(
-                      subtitle,
-
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: AppConstants.fontXs,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
+                child: const Icon(
+                  Icons.cloud_off_outlined,
+                  color: AppColors.error,
+                  size: 34,
                 ),
               ),
 
-              const SizedBox(width: AppConstants.spacingSm),
+              const SizedBox(height: AppConstants.spacingMd),
 
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textSecondary,
-                size: 22,
+              const Text(
+                'Unable to Load Dashboard',
+
+                textAlign: TextAlign.center,
+
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: AppConstants.fontLg,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+
+              const SizedBox(height: AppConstants.spacingSm),
+
+              Text(
+                _errorMessage ?? 'Something went wrong. Please try again.',
+
+                textAlign: TextAlign.center,
+
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: AppConstants.fontSm,
+                  height: 1.6,
+                ),
+              ),
+
+              const SizedBox(height: AppConstants.spacingLg),
+
+              ElevatedButton.icon(
+                onPressed: _isLoadingRequest ? null : _loadDashboard,
+
+                icon: const Icon(Icons.refresh_rounded),
+
+                label: const Text('Try Again'),
               ),
             ],
           ),
