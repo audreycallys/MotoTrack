@@ -373,9 +373,9 @@ class _HistoryPageState extends State<HistoryPage> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(
           AppConstants.screenPadding,
-          AppConstants.spacingMd,
+          AppConstants.pageContentTopSpacing,
           AppConstants.screenPadding,
-          AppConstants.spacingLg,
+          AppConstants.sectionSpacing,
         ),
         child: Center(
           child: ConstrainedBox(

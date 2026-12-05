@@ -468,9 +468,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
         padding: const EdgeInsets.fromLTRB(
           AppConstants.screenPadding,
-          AppConstants.spacingLg,
+          AppConstants.pageContentTopSpacing,
           AppConstants.screenPadding,
-          AppConstants.spacingLg,
+          AppConstants.sectionSpacing,
         ),
 
         child: Center(

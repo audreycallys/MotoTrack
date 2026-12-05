@@ -76,6 +76,13 @@ class AppConstants {
 
   static const double maxContentWidth = 600.0;
 
+  static const double homeHeaderBottomSpacing = 8.0;
+
+  static const double homeContentTopSpacing = 12.0;
+
+  // PAGE LAYOUT
+  static const double pageContentTopSpacing = 24.0;
+
   // ========================================
   // BORDER RADIUS
   // ========================================

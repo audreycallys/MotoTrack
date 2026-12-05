@@ -10,6 +10,8 @@ import '../../auth/services/auth_service.dart';
 import '../../services/pages/service_form_page.dart';
 
 import '../models/admin_dashboard_model.dart';
+import '../models/admin_service_order_model.dart';
+
 import '../services/admin_dashboard_service.dart';
 
 import '../widgets/admin_home_header.dart';
@@ -17,12 +19,21 @@ import '../widgets/admin_revenue_card.dart';
 import '../widgets/admin_service_overview.dart';
 import '../widgets/admin_quick_actions.dart';
 import '../widgets/admin_incoming_request_card.dart';
+import '../widgets/admin_order_filter.dart';
+
+import 'admin_order_detail_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final bool isActive;
   final ValueChanged<int>? onNavigate;
+  final ValueChanged<AdminOrderFilterType>? onOpenOrders;
 
-  const AdminDashboardPage({super.key, this.isActive = true, this.onNavigate});
+  const AdminDashboardPage({
+    super.key,
+    this.isActive = true,
+    this.onNavigate,
+    this.onOpenOrders,
+  });
 
   @override
   State<AdminDashboardPage> createState() => _AdminDashboardPageState();
@@ -34,6 +45,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   bool _isLoading = true;
   bool _isLoadingRequest = false;
   bool _isOpeningServiceForm = false;
+  bool _isOpeningOrderDetail = false;
 
   String? _errorMessage;
 
@@ -140,7 +152,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // ========================================
-  // NAVIGATION
+  // TAB NAVIGATION
   // ========================================
 
   void _navigateTo(int index) {
@@ -148,11 +160,52 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // ========================================
+  // OPEN FILTERED ORDERS
+  // ========================================
+
+  void _openFilteredOrders(AdminOrderFilterType filter) {
+    if (widget.onOpenOrders != null) {
+      widget.onOpenOrders!(filter);
+    } else {
+      _navigateTo(1);
+    }
+  }
+
+  // ========================================
+  // OPEN ORDER DETAIL
+  // ========================================
+
+  Future<void> _openOrderDetail(AdminServiceOrderModel item) async {
+    if (_isOpeningOrderDetail || _isOpeningServiceForm) {
+      return;
+    }
+
+    _isOpeningOrderDetail = true;
+
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AdminOrderDetailPage(orderId: item.id),
+        ),
+      );
+
+      if (!mounted) return;
+
+      await _loadDashboard();
+    } finally {
+      _isOpeningOrderDetail = false;
+    }
+  }
+
+  // ========================================
   // QUICK ACTION - ADD SERVICE
   // ========================================
 
   Future<void> _openAddService() async {
-    if (_isOpeningServiceForm) return;
+    if (_isOpeningServiceForm || _isOpeningOrderDetail) {
+      return;
+    }
 
     _isOpeningServiceForm = true;
 
@@ -180,7 +233,6 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.dashboardBackground,
-
       body: _buildBody(),
     );
   }
@@ -236,7 +288,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppConstants.screenPadding,
-                    AppConstants.spacingXs,
+                    AppConstants.homeContentTopSpacing,
                     AppConstants.screenPadding,
                     AppConstants.sectionSpacing,
                   ),
@@ -255,20 +307,28 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                         readyForPickup: dashboard.readyForPickup,
 
-                        onNewRequestsTap: () => _navigateTo(1),
+                        onNewRequestsTap: () =>
+                            _openFilteredOrders(AdminOrderFilterType.submitted),
 
-                        onAwaitingApprovalTap: () => _navigateTo(1),
+                        onAwaitingApprovalTap: () => _openFilteredOrders(
+                          AdminOrderFilterType.awaitingApproval,
+                        ),
 
-                        onInProgressTap: () => _navigateTo(1),
+                        onInProgressTap: () => _openFilteredOrders(
+                          AdminOrderFilterType.inProgress,
+                        ),
 
-                        onReadyForPickupTap: () => _navigateTo(1),
+                        onReadyForPickupTap: () => _openFilteredOrders(
+                          AdminOrderFilterType.readyForPickup,
+                        ),
                       ),
 
                       const SizedBox(height: AppConstants.sectionSpacing),
 
                       // QUICK ACTIONS
                       AdminQuickActions(
-                        onRequestsTap: () => _navigateTo(1),
+                        onRequestsTap: () =>
+                            _openFilteredOrders(AdminOrderFilterType.submitted),
 
                         onAddServiceTap: _openAddService,
 
@@ -321,7 +381,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             ),
 
             TextButton(
-              onPressed: () => _navigateTo(1),
+              onPressed: () =>
+                  _openFilteredOrders(AdminOrderFilterType.submitted),
 
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.primary,
@@ -357,7 +418,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               child: AdminIncomingRequestCard(
                 request: request,
 
-                onTap: () => _navigateTo(1),
+                onTap: () => _openOrderDetail(request),
               ),
             ),
           ),

@@ -454,7 +454,12 @@ class _VehicleListPageState extends State<VehicleListPage> {
                 ),
 
                 child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.screenPadding),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.screenPadding,
+                    AppConstants.pageContentTopSpacing,
+                    AppConstants.screenPadding,
+                    AppConstants.sectionSpacing,
+                  ),
 
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

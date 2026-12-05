@@ -434,7 +434,7 @@ class _AdminServiceListPageState extends State<AdminServiceListPage> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppConstants.screenPadding,
-                AppConstants.spacingXs,
+                AppConstants.pageContentTopSpacing,
                 AppConstants.screenPadding,
                 AppConstants.sectionSpacing,
               ),
@@ -470,7 +470,7 @@ class _AdminServiceListPageState extends State<AdminServiceListPage> {
                       ),
 
                       Text(
-                        '${services.length} services',
+                        '${services.length} ${services.length == 1 ? 'service' : 'services'}',
 
                         style: const TextStyle(
                           color: AppColors.textSecondary,

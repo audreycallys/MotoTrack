@@ -21,6 +21,9 @@ class AdminHomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
+        // ========================================
+        // BACKGROUND
+        // ========================================
         Positioned.fill(
           child: Stack(
             fit: StackFit.expand,
@@ -30,28 +33,30 @@ class AdminHomeHeader extends StatelessWidget {
               Image.asset(
                 AppConstants.automotiveHeader,
                 fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
+                alignment: Alignment.center,
                 errorBuilder: (_, __, ___) {
                   return const SizedBox.shrink();
                 },
               ),
 
+              // DARK OVERLAY
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color(0xE6111827),
-                      Color(0x99111827),
+                      Color(0xD9111827),
                       Color(0x66111827),
+                      Color(0x33111827),
                     ],
                     stops: [0, 0.6, 1],
                   ),
                 ),
               ),
 
-              const DecoratedBox(
+              // BOTTOM FADE
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
@@ -59,9 +64,10 @@ class AdminHomeHeader extends StatelessWidget {
                     colors: [
                       Colors.transparent,
                       Colors.transparent,
+                      AppColors.dashboardBackground.withValues(alpha: 0.5),
                       AppColors.dashboardBackground,
                     ],
-                    stops: [0, 0.70, 1],
+                    stops: const [0, 0.45, 0.82, 1],
                   ),
                 ),
               ),
@@ -69,6 +75,9 @@ class AdminHomeHeader extends StatelessWidget {
           ),
         ),
 
+        // ========================================
+        // HEADER CONTENT
+        // ========================================
         SafeArea(
           bottom: false,
           child: Padding(
@@ -76,12 +85,14 @@ class AdminHomeHeader extends StatelessWidget {
               AppConstants.screenPadding,
               AppConstants.spacingMd,
               AppConstants.screenPadding,
-              AppConstants.spacingLg,
+              AppConstants.homeHeaderBottomSpacing,
             ),
 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+
               children: [
+                // LOGO & PROFILE
                 Row(
                   children: [
                     Image.asset(
@@ -101,12 +112,14 @@ class AdminHomeHeader extends StatelessWidget {
                               text: 'Moto',
                               style: TextStyle(color: AppColors.white),
                             ),
+
                             TextSpan(
                               text: 'Track',
                               style: TextStyle(color: AppColors.primary),
                             ),
                           ],
                         ),
+
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w600,
@@ -121,8 +134,10 @@ class AdminHomeHeader extends StatelessWidget {
 
                 const SizedBox(height: AppConstants.spacingLg),
 
+                // WORKSHOP LABEL
                 const Text(
                   'WORKSHOP MANAGEMENT',
+
                   style: TextStyle(
                     color: AppColors.automotiveHighlight,
                     fontSize: AppConstants.fontXs,
@@ -133,8 +148,10 @@ class AdminHomeHeader extends StatelessWidget {
 
                 const SizedBox(height: AppConstants.spacingSm),
 
+                // GREETING
                 Text(
                   'Hello, ${profile.firstName}!',
+
                   style: const TextStyle(
                     color: AppColors.white,
                     fontSize: AppConstants.fontGreeting,
@@ -145,8 +162,10 @@ class AdminHomeHeader extends StatelessWidget {
 
                 const SizedBox(height: AppConstants.spacingXs),
 
+                // SUBTITLE
                 const Text(
                   'Manage your workshop operations.',
+
                   style: TextStyle(
                     color: AppColors.textOnDark,
                     fontSize: AppConstants.fontSm,
@@ -154,8 +173,9 @@ class AdminHomeHeader extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: AppConstants.spacingLg),
+                const SizedBox(height: AppConstants.spacingMlg),
 
+                // REVENUE CARD
                 child,
               ],
             ),
@@ -165,12 +185,17 @@ class AdminHomeHeader extends StatelessWidget {
     );
   }
 
+  // ========================================
+  // PROFILE AVATAR
+  // ========================================
+
   Widget _buildAvatar() {
     final imageUrl = profile.profileImageUrl;
 
     return Semantics(
       button: true,
       label: 'Open profile',
+
       child: Material(
         color: Colors.transparent,
         shape: const CircleBorder(),
@@ -208,9 +233,14 @@ class AdminHomeHeader extends StatelessWidget {
     );
   }
 
+  // ========================================
+  // AVATAR FALLBACK
+  // ========================================
+
   Widget _avatarFallback() {
     return ColoredBox(
       color: AppColors.white.withValues(alpha: 0.14),
+
       child: const Icon(
         Icons.person_outline_rounded,
         color: AppColors.white,

@@ -453,7 +453,7 @@ class _CustomerHomePageState extends State<CustomerHomePage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppConstants.screenPadding,
-              AppConstants.spacingSmd,
+              AppConstants.homeContentTopSpacing,
               AppConstants.screenPadding,
               AppConstants.sectionSpacing,
             ),

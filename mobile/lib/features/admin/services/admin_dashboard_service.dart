@@ -7,7 +7,11 @@ import '../models/admin_dashboard_model.dart';
 import '../models/admin_service_order_model.dart';
 import '../models/admin_payment_model.dart';
 
+import 'admin_service_order_service.dart';
+
 class AdminDashboardService {
+  AdminDashboardService._();
+
   // ========================================
   // PROFILE
   // ========================================
@@ -21,17 +25,7 @@ class AdminDashboardService {
   // ========================================
 
   static Future<List<AdminServiceOrderModel>> getServiceOrders() async {
-    final response = await ApiService.get('/api/admin/service-orders');
-
-    final data = response['data'] as List<dynamic>;
-
-    return data
-        .map(
-          (item) => AdminServiceOrderModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
+    return AdminServiceOrderService.getServiceOrders();
   }
 
   // ========================================
@@ -65,9 +59,7 @@ class AdminDashboardService {
 
     return AdminDashboardModel(
       profile: results[0] as ProfileModel,
-
       orders: results[1] as List<AdminServiceOrderModel>,
-
       payments: results[2] as List<AdminPaymentModel>,
     );
   }

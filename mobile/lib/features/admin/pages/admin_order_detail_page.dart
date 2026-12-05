@@ -1,0 +1,933 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/network/api_service.dart';
+
+import '../../auth/pages/login_page.dart';
+import '../../auth/services/auth_service.dart';
+import '../../service_orders/widgets/service_status_badge.dart';
+
+import '../models/admin_service_order_model.dart';
+import '../services/admin_service_order_service.dart';
+
+class AdminOrderDetailPage extends StatefulWidget {
+  final int orderId;
+
+  const AdminOrderDetailPage({super.key, required this.orderId});
+
+  @override
+  State<AdminOrderDetailPage> createState() => _AdminOrderDetailPageState();
+}
+
+class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
+  AdminServiceOrderModel? _serviceOrder;
+
+  bool _isLoading = true;
+  bool _isLoadingRequest = false;
+
+  String? _errorMessage;
+
+  final _currencyFormat = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOrder();
+  }
+
+  // ========================================
+  // LOAD SERVICE ORDER
+  // ========================================
+
+  Future<void> _loadOrder() async {
+    if (_isLoadingRequest) return;
+
+    setState(() {
+      _isLoadingRequest = true;
+      _isLoading = _serviceOrder == null;
+      _errorMessage = null;
+    });
+
+    try {
+      final serviceOrder = await AdminServiceOrderService.getServiceOrderById(
+        widget.orderId,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _serviceOrder = serviceOrder;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.statusCode == 401) {
+        await _handleSessionExpired();
+        return;
+      }
+
+      _handleError(error.message);
+    } catch (error) {
+      if (!mounted) return;
+
+      debugPrint('Admin order detail error: $error');
+
+      _handleError('Failed to load service order. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isLoadingRequest = false;
+        });
+      }
+    }
+  }
+
+  void _handleError(String message) {
+    if (_serviceOrder == null) {
+      setState(() {
+        _errorMessage = message;
+      });
+
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+    );
+  }
+
+  Future<void> _handleSessionExpired() async {
+    await AuthService.logout();
+
+    if (!mounted) return;
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (route) => false,
+    );
+  }
+
+  // ========================================
+  // FORMAT HELPERS
+  // ========================================
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return '-';
+
+    final wib = date.toUtc().add(const Duration(hours: 7));
+
+    return '${DateFormat('dd MMM yyyy, HH:mm').format(wib)} WIB';
+  }
+
+  String _formatMoney(double? amount) {
+    if (amount == null) return '-';
+
+    return _currencyFormat.format(amount);
+  }
+
+  String _displayText(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return '-';
+    }
+
+    return value;
+  }
+
+  String _getCurrentStage(AdminServiceOrderModel serviceOrder) {
+    final order = serviceOrder.order;
+
+    switch (order.status) {
+      case 'submitted':
+        return 'Waiting for vehicle arrival';
+
+      case 'received':
+        return 'Vehicle received. Inspection required.';
+
+      case 'inspected':
+        return 'Inspection completed. Prepare an estimate.';
+
+      case 'awaiting_approval':
+        if (order.isEstimateApproved) {
+          return 'Estimate approved. Ready to start service.';
+        }
+
+        if (order.isEstimateRejected) {
+          return 'Customer has rejected the estimate.';
+        }
+
+        return 'Waiting for customer approval';
+
+      case 'in_progress':
+        return 'Motorcycle service is in progress';
+
+      case 'final_inspection':
+        return 'Performing final vehicle inspection';
+
+      case 'completed':
+        return 'Service completed. Pending handover.';
+
+      case 'handed_over':
+        return 'Vehicle has been handed over';
+
+      case 'cancelled':
+        return 'Service order has been cancelled';
+
+      default:
+        return order.statusLabel;
+    }
+  }
+
+  // ========================================
+  // BUILD PAGE
+  // ========================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.dashboardBackground,
+
+      appBar: AppBar(
+        title: Text('Service #${widget.orderId}'),
+
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _isLoadingRequest ? null : _loadOrder,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (_isLoadingRequest && _serviceOrder != null)
+              const LinearProgressIndicator(
+                minHeight: 2,
+                color: AppColors.primary,
+              ),
+
+            Expanded(child: _buildBody()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    final serviceOrder = _serviceOrder;
+
+    if (serviceOrder == null) {
+      return _buildErrorState();
+    }
+
+    final order = serviceOrder.order;
+
+    return RefreshIndicator(
+      onRefresh: _loadOrder,
+      color: AppColors.primary,
+
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+
+        padding: const EdgeInsets.all(AppConstants.screenPadding),
+
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppConstants.maxContentWidth,
+            ),
+
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+
+              children: [
+                _buildOrderSummary(serviceOrder),
+
+                const SizedBox(height: AppConstants.spacingMd),
+
+                _buildCustomerInformation(serviceOrder),
+
+                const SizedBox(height: AppConstants.spacingMd),
+
+                _buildVehicleInformation(serviceOrder),
+
+                const SizedBox(height: AppConstants.spacingMd),
+
+                _buildSection(
+                  title: 'Customer Complaint',
+                  icon: Icons.assignment_outlined,
+                  children: [
+                    Text(
+                      order.complaint,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: AppConstants.fontSm,
+                        height: 1.7,
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (order.inspectionNotes != null ||
+                    order.inspectionImageUrl != null) ...[
+                  const SizedBox(height: AppConstants.spacingMd),
+
+                  _buildInspection(serviceOrder),
+                ],
+
+                const SizedBox(height: AppConstants.spacingMd),
+
+                _buildEstimate(serviceOrder),
+
+                if (order.finalNotes != null ||
+                    order.finalTotal != null ||
+                    order.invoiceNumber != null) ...[
+                  const SizedBox(height: AppConstants.spacingMd),
+
+                  _buildCompletionInformation(serviceOrder),
+                ],
+
+                const SizedBox(height: AppConstants.spacingMd),
+
+                _buildOrderDates(serviceOrder),
+
+                const SizedBox(height: AppConstants.spacingLg),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ========================================
+  // ORDER SUMMARY
+  // ========================================
+
+  Widget _buildOrderSummary(AdminServiceOrderModel serviceOrder) {
+    final order = serviceOrder.order;
+    final statusColor = ServiceStatusBadge.getStatusColor(order);
+
+    return _buildCard(
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(AppConstants.iconRadius),
+              ),
+
+              child: const Icon(
+                Icons.assignment_outlined,
+                color: AppColors.primary,
+                size: 24,
+              ),
+            ),
+
+            const SizedBox(width: AppConstants.spacingSmd),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+
+                children: [
+                  Text(
+                    'Service #${order.id}',
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: AppConstants.fontXl,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
+                  const SizedBox(height: AppConstants.spacingXs),
+
+                  Text(
+                    _formatDate(order.createdAt),
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: AppConstants.fontXs,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            ServiceStatusBadge(order: order),
+          ],
+        ),
+
+        const SizedBox(height: AppConstants.spacingMd),
+
+        Container(
+          padding: const EdgeInsets.all(AppConstants.spacingSmd),
+
+          decoration: BoxDecoration(
+            color: statusColor.withValues(alpha: 0.08),
+
+            borderRadius: BorderRadius.circular(AppConstants.smallRadius),
+          ),
+
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+
+            children: [
+              Icon(Icons.info_outline_rounded, color: statusColor, size: 20),
+
+              const SizedBox(width: AppConstants.spacingSm),
+
+              Expanded(
+                child: Text(
+                  _getCurrentStage(serviceOrder),
+
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: AppConstants.fontSm,
+                    fontWeight: FontWeight.w500,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ========================================
+  // CUSTOMER INFORMATION
+  // ========================================
+
+  Widget _buildCustomerInformation(AdminServiceOrderModel serviceOrder) {
+    final customer = serviceOrder.customer;
+
+    return _buildSection(
+      title: 'Customer Information',
+      icon: Icons.person_outline_rounded,
+
+      children: [
+        _buildInformation('Full Name', serviceOrder.customerName),
+
+        _buildInformation('Email Address', _displayText(customer?.email)),
+
+        _buildInformation('Phone Number', _displayText(customer?.phone)),
+      ],
+    );
+  }
+
+  // ========================================
+  // VEHICLE INFORMATION
+  // ========================================
+
+  Widget _buildVehicleInformation(AdminServiceOrderModel serviceOrder) {
+    final vehicle = serviceOrder.vehicle;
+    final order = serviceOrder.order;
+
+    return _buildSection(
+      title: 'Vehicle Information',
+      icon: Icons.two_wheeler_rounded,
+
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+
+                children: [
+                  Text(
+                    serviceOrder.vehicleName,
+
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: AppConstants.fontLg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
+                  const SizedBox(height: AppConstants.spacingXs),
+
+                  Text(
+                    serviceOrder.plateNumber,
+
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: AppConstants.fontSm,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(width: AppConstants.spacingSm),
+
+            SizedBox(
+              width: 100,
+              height: 85,
+
+              child: Image.asset(
+                AppConstants.motorcycleImage,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: AppConstants.spacingMd),
+
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+
+          children: [
+            Expanded(
+              child: _buildInformation('Year', vehicle?.year.toString() ?? '-'),
+            ),
+
+            Expanded(
+              child: _buildInformation(
+                'Mileage',
+                order.mileage == null
+                    ? '-'
+                    : '${NumberFormat.decimalPattern('id_ID').format(order.mileage)} km',
+              ),
+            ),
+          ],
+        ),
+
+        if (vehicle != null && !vehicle.isActive)
+          Container(
+            width: double.infinity,
+
+            padding: const EdgeInsets.all(AppConstants.spacingSmd),
+
+            decoration: BoxDecoration(
+              color: AppColors.softSurface,
+
+              borderRadius: BorderRadius.circular(AppConstants.smallRadius),
+            ),
+
+            child: const Text(
+              'This vehicle is archived in the '
+              "customer's motorcycle list.",
+
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppConstants.fontXs,
+                height: 1.5,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ========================================
+  // INSPECTION
+  // ========================================
+
+  Widget _buildInspection(AdminServiceOrderModel serviceOrder) {
+    final order = serviceOrder.order;
+
+    return _buildSection(
+      title: 'Inspection Report',
+      icon: Icons.fact_check_outlined,
+
+      children: [
+        _buildInformation(
+          'Inspection Notes',
+          _displayText(order.inspectionNotes),
+        ),
+
+        if (order.inspectionImageUrl != null &&
+            order.inspectionImageUrl!.isNotEmpty)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppConstants.smallRadius),
+
+            child: Image.network(
+              order.inspectionImageUrl!,
+              width: double.infinity,
+              height: 200,
+              fit: BoxFit.cover,
+
+              errorBuilder: (_, __, ___) {
+                return const SizedBox(
+                  height: 120,
+                  child: Center(child: Text('Unable to load inspection photo')),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ========================================
+  // SERVICE ESTIMATE
+  // ========================================
+
+  Widget _buildEstimate(AdminServiceOrderModel serviceOrder) {
+    final order = serviceOrder.order;
+
+    return _buildSection(
+      title: 'Service Estimate',
+      icon: Icons.receipt_long_outlined,
+
+      children: [
+        if (!order.hasEstimate)
+          const Text(
+            'No estimate has been created yet.',
+
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppConstants.fontSm,
+            ),
+          )
+        else ...[
+          _buildInformation('Estimate Status', order.estimateStatusLabel),
+
+          _buildInformation(
+            'Estimated Completion',
+            _formatDate(order.estimatedCompletionAt),
+          ),
+
+          if (order.items.isNotEmpty) ...[
+            const Divider(color: AppColors.subtleBorder),
+
+            ...order.items.map(
+              (item) => Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppConstants.spacingSm,
+                ),
+
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+
+                        children: [
+                          Text(
+                            item.name,
+
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: AppConstants.fontSm,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+
+                          const SizedBox(height: AppConstants.spacingXs),
+
+                          Text(
+                            '${item.quantity} × '
+                            '${_currencyFormat.format(item.unitPrice)}',
+
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: AppConstants.fontXs,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(width: AppConstants.spacingSm),
+
+                    Text(
+                      _currencyFormat.format(item.subtotal),
+
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: AppConstants.fontSm,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
+          const Divider(color: AppColors.subtleBorder),
+
+          const SizedBox(height: AppConstants.spacingSm),
+
+          _buildTotalRow('Estimated Total', _formatMoney(order.estimatedTotal)),
+        ],
+      ],
+    );
+  }
+
+  // ========================================
+  // COMPLETION INFORMATION
+  // ========================================
+
+  Widget _buildCompletionInformation(AdminServiceOrderModel serviceOrder) {
+    final order = serviceOrder.order;
+
+    return _buildSection(
+      title: 'Completion Information',
+      icon: Icons.check_circle_outline_rounded,
+
+      children: [
+        if (order.finalNotes != null)
+          _buildInformation('Final Notes', _displayText(order.finalNotes)),
+
+        if (order.finalTotal != null)
+          _buildTotalRow('Final Total', _formatMoney(order.finalTotal)),
+
+        const SizedBox(height: AppConstants.spacingMd),
+
+        _buildInformation('Invoice Number', _displayText(order.invoiceNumber)),
+
+        if (order.invoiceIssuedAt != null)
+          _buildInformation(
+            'Invoice Issued At',
+            _formatDate(order.invoiceIssuedAt),
+          ),
+      ],
+    );
+  }
+
+  // ========================================
+  // ORDER DATES
+  // ========================================
+
+  Widget _buildOrderDates(AdminServiceOrderModel serviceOrder) {
+    final order = serviceOrder.order;
+
+    return _buildSection(
+      title: 'Service Timeline',
+      icon: Icons.history_rounded,
+
+      children: [
+        _buildInformation('Submitted At', _formatDate(order.createdAt)),
+
+        if (order.receivedAt != null)
+          _buildInformation('Vehicle Received', _formatDate(order.receivedAt)),
+
+        if (order.estimateApprovedAt != null)
+          _buildInformation(
+            'Estimate Approved',
+            _formatDate(order.estimateApprovedAt),
+          ),
+
+        if (order.completedAt != null)
+          _buildInformation(
+            'Service Completed',
+            _formatDate(order.completedAt),
+          ),
+
+        if (order.handedOverAt != null)
+          _buildInformation(
+            'Vehicle Handed Over',
+            _formatDate(order.handedOverAt),
+          ),
+      ],
+    );
+  }
+
+  // ========================================
+  // SHARED WIDGETS
+  // ========================================
+
+  Widget _buildCard({required List<Widget> children}) {
+    return Container(
+      width: double.infinity,
+
+      padding: const EdgeInsets.all(AppConstants.cardPadding),
+
+      decoration: BoxDecoration(
+        color: AppColors.white,
+
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+
+        border: Border.all(color: AppColors.subtleBorder),
+      ),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _buildSection({
+    required String title,
+    required IconData icon,
+    required List<Widget> children,
+  }) {
+    return _buildCard(
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: AppColors.primary, size: 22),
+
+            const SizedBox(width: AppConstants.spacingSm),
+
+            Expanded(
+              child: Text(
+                title,
+
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: AppConstants.fontMd,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: AppConstants.spacingMd),
+
+        const Divider(height: 1, color: AppColors.subtleBorder),
+
+        const SizedBox(height: AppConstants.spacingMd),
+
+        ...children,
+      ],
+    );
+  }
+
+  Widget _buildInformation(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppConstants.spacingSmd),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+
+        children: [
+          Text(
+            label,
+
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppConstants.fontXs,
+            ),
+          ),
+
+          const SizedBox(height: AppConstants.spacingXs),
+
+          Text(
+            value,
+
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: AppConstants.fontSm,
+              fontWeight: FontWeight.w500,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTotalRow(String label, String value) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: AppConstants.fontSm,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: AppConstants.fontLg,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.defaultPadding),
+
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              color: AppColors.error,
+              size: 52,
+            ),
+
+            const SizedBox(height: AppConstants.spacingMd),
+
+            const Text(
+              'Unable to Load Service Order',
+
+              textAlign: TextAlign.center,
+
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: AppConstants.fontLg,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+
+            const SizedBox(height: AppConstants.spacingSm),
+
+            Text(
+              _errorMessage ?? 'Please try again.',
+              textAlign: TextAlign.center,
+
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppConstants.fontSm,
+              ),
+            ),
+
+            const SizedBox(height: AppConstants.spacingLg),
+
+            ElevatedButton.icon(
+              onPressed: _loadOrder,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Try Again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

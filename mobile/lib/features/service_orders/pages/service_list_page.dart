@@ -370,7 +370,12 @@ class _ServiceListPageState extends State<ServiceListPage> {
                   minHeight: constraints.maxHeight,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppConstants.screenPadding),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.screenPadding,
+                    AppConstants.pageContentTopSpacing,
+                    AppConstants.screenPadding,
+                    AppConstants.sectionSpacing,
+                  ),
                   child: _orders.isEmpty
                       ? _buildEmptyState()
                       : _buildServiceList(),

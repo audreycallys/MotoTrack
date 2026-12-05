@@ -80,7 +80,7 @@ class HomeHeader extends StatelessWidget {
               AppConstants.screenPadding,
               AppConstants.spacingMd,
               AppConstants.screenPadding,
-              AppConstants.spacingSm,
+              AppConstants.homeHeaderBottomSpacing,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
