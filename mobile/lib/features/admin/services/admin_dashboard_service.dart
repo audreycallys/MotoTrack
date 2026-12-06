@@ -1,5 +1,3 @@
-import '../../../core/network/api_service.dart';
-
 import '../../profile/models/profile_model.dart';
 import '../../profile/services/profile_service.dart';
 
@@ -8,6 +6,7 @@ import '../models/admin_service_order_model.dart';
 import '../models/admin_payment_model.dart';
 
 import 'admin_service_order_service.dart';
+import 'admin_payment_service.dart';
 
 class AdminDashboardService {
   AdminDashboardService._();
@@ -33,17 +32,7 @@ class AdminDashboardService {
   // ========================================
 
   static Future<List<AdminPaymentModel>> getPayments() async {
-    final response = await ApiService.get('/api/admin/payments');
-
-    final data = response['data'] as List<dynamic>;
-
-    return data
-        .map(
-          (item) => AdminPaymentModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
+    return AdminPaymentService.getPayments();
   }
 
   // ========================================
@@ -59,7 +48,9 @@ class AdminDashboardService {
 
     return AdminDashboardModel(
       profile: results[0] as ProfileModel,
+
       orders: results[1] as List<AdminServiceOrderModel>,
+
       payments: results[2] as List<AdminPaymentModel>,
     );
   }

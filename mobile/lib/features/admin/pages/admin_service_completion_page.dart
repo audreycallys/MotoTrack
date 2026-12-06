@@ -41,7 +41,7 @@ class _AdminServiceCompletionPageState
   bool _isSaving = false;
   bool _isConfirming = false;
 
-  static const double _maxAmount = 9999999999.99;
+  static const double _maxAmount = 9999999999;
 
   final _currency = NumberFormat.currency(
     locale: 'id_ID',
@@ -127,14 +127,18 @@ class _AdminServiceCompletionPageState
       return 'Final total is required';
     }
 
-    if (!RegExp(r'^\d+([.,]\d{1,2})?$').hasMatch(text)) {
-      return 'Enter a valid amount (max 2 decimals)';
+    final amount = double.tryParse(text);
+
+    if (amount == null || !amount.isFinite) {
+      return 'Enter a valid amount';
     }
 
-    final amount = _finalTotal;
+    if (amount <= 0) {
+      return 'Final total must be greater than zero';
+    }
 
-    if (amount == null || !amount.isFinite || amount < 0) {
-      return 'Final total must not be negative';
+    if (!RegExp(r'^\d+$').hasMatch(text)) {
+      return 'Enter a whole rupiah amount';
     }
 
     if (amount > _maxAmount) {
@@ -698,12 +702,12 @@ class _AdminServiceCompletionPageState
           controller: _totalController,
           enabled: !_isBusy,
 
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          keyboardType: TextInputType.number,
 
           decoration: const InputDecoration(
             prefixText: 'Rp ',
             hintText: '150000',
-            helperText: 'Without thousands separators',
+            helperText: 'Enter whole rupiah without separators',
           ),
 
           autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -726,7 +730,10 @@ class _AdminServiceCompletionPageState
                   ? null
                   : () {
                       setState(() {
-                        _totalController.text = estimate.toStringAsFixed(2);
+                        _totalController.text =
+                            estimate == estimate.truncateToDouble()
+                            ? estimate.toStringAsFixed(0)
+                            : estimate.toStringAsFixed(2);
                       });
                     },
 
@@ -749,11 +756,7 @@ class _AdminServiceCompletionPageState
     final difference = _differenceCents;
 
     final validAmount =
-        amount != null &&
-        amount.isFinite &&
-        amount >= 0 &&
-        amount <= _maxAmount &&
-        RegExp(r'^\d+([.,]\d{1,2})?$').hasMatch(_totalController.text.trim());
+        amount != null && _validateTotal(_totalController.text) == null;
 
     String message = 'Enter a valid final total';
     Color messageColor = AppColors.textOnDark;
