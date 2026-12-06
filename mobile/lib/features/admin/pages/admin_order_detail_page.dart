@@ -18,6 +18,7 @@ import '../widgets/admin_order_action_bar.dart';
 import 'admin_inspection_page.dart';
 import 'admin_estimate_page.dart';
 import 'admin_progress_photo_page.dart';
+import 'admin_service_completion_page.dart';
 
 class AdminOrderDetailPage extends StatefulWidget {
   final int orderId;
@@ -39,6 +40,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   bool _isConfirmingReceive = false;
   bool _isOpeningProgressPhoto = false;
   bool _isConfirmingServiceAction = false;
+  bool _isOpeningCompletion = false;
 
   String? _errorMessage;
 
@@ -55,7 +57,8 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
       _isOpeningEstimate ||
       _isConfirmingReceive ||
       _isOpeningProgressPhoto ||
-      _isConfirmingServiceAction;
+      _isConfirmingServiceAction ||
+      _isOpeningCompletion;
 
   @override
   void initState() {
@@ -688,6 +691,69 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   // ========================================
+  // OPEN SERVICE COMPLETION FORM
+  // ========================================
+
+  Future<void> _openCompletionForm(AdminCompletionMode mode) async {
+    if (_isBusy) return;
+
+    final serviceOrder = _serviceOrder;
+
+    if (serviceOrder == null) return;
+
+    final expectedStatus = mode == AdminCompletionMode.completion
+        ? 'final_inspection'
+        : 'in_progress';
+
+    if (serviceOrder.order.status != expectedStatus) {
+      return;
+    }
+
+    setState(() {
+      _isOpeningCompletion = true;
+    });
+
+    try {
+      await Navigator.push<bool>(
+        context,
+
+        MaterialPageRoute(
+          builder: (_) => AdminServiceCompletionPage(
+            serviceOrder: serviceOrder,
+            mode: mode,
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      await _loadOrder();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOpeningCompletion = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // START FINAL INSPECTION
+  // ========================================
+
+  Future<void> _openFinalInspection() async {
+    await _openCompletionForm(AdminCompletionMode.finalInspection);
+  }
+
+  // ========================================
+  // COMPLETE SERVICE
+  // ========================================
+
+  Future<void> _openCompleteService() async {
+    await _openCompletionForm(AdminCompletionMode.completion);
+  }
+
+  // ========================================
   // REFRESH
   // ========================================
 
@@ -831,6 +897,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                 onUploadProgressPhoto: _openProgressPhoto,
 
                 onCancelOrder: _cancelRejectedOrder,
+
+                onFinalInspection: _openFinalInspection,
+
+                onCompleteService: _openCompleteService,
               ),
       ),
     );

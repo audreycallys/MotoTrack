@@ -143,4 +143,32 @@ class AdminServiceOrderService {
   static Future<void> cancelRejectedOrder(int id) async {
     await ApiService.patch('$_endpoint/$id/cancel', <String, dynamic>{});
   }
+
+  // ========================================
+  // START FINAL INSPECTION
+  // ========================================
+
+  static Future<void> startFinalInspection({
+    required int id,
+    required String notes,
+  }) async {
+    await ApiService.patch('$_endpoint/$id/final-inspection', {
+      'notes': notes.trim(),
+    });
+  }
+
+  // ========================================
+  // COMPLETE SERVICE
+  // ========================================
+
+  static Future<void> completeService({
+    required int id,
+    required String finalNotes,
+    required double finalTotal,
+  }) async {
+    await ApiService.patch('$_endpoint/$id/complete', {
+      'finalNotes': finalNotes.trim(),
+      'finalTotal': finalTotal,
+    });
+  }
 }

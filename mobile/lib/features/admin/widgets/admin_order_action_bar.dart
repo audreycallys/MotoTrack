@@ -17,6 +17,8 @@ class AdminOrderActionBar extends StatelessWidget {
   final VoidCallback onStartService;
   final VoidCallback onUploadProgressPhoto;
   final VoidCallback onCancelOrder;
+  final VoidCallback onFinalInspection;
+  final VoidCallback onCompleteService;
 
   const AdminOrderActionBar({
     super.key,
@@ -29,6 +31,8 @@ class AdminOrderActionBar extends StatelessWidget {
     required this.onStartService,
     required this.onUploadProgressPhoto,
     required this.onCancelOrder,
+    required this.onFinalInspection,
+    required this.onCompleteService,
   });
 
   @override
@@ -73,7 +77,6 @@ class AdminOrderActionBar extends StatelessWidget {
                 'for customer approval.',
             icon: Icons.receipt_long_outlined,
             onPressed: onCreateEstimate,
-
             secondaryTitle: 'Update Inspection Photo',
             secondaryIcon: Icons.camera_alt_outlined,
             onSecondaryPressed: onUpdateInspectionPhoto,
@@ -118,7 +121,6 @@ class AdminOrderActionBar extends StatelessWidget {
           return _buildAction(
             title: 'Cancel & Return Vehicle',
             description:
-                'The customer rejected the estimate. '
                 'Confirm the vehicle has been returned '
                 'before cancelling this order.',
             icon: Icons.assignment_return_outlined,
@@ -135,10 +137,15 @@ class AdminOrderActionBar extends StatelessWidget {
 
       case 'in_progress':
         return _buildAction(
-          title: 'Upload Progress Photo',
-          description: 'Document the ongoing motorcycle service.',
-          icon: Icons.camera_alt_outlined,
-          onPressed: onUploadProgressPhoto,
+          title: 'Start Final Inspection',
+          description:
+              'Proceed to final inspection when '
+              'the service work is finished.',
+          icon: Icons.fact_check_outlined,
+          onPressed: onFinalInspection,
+          secondaryTitle: 'Upload Progress Photo',
+          secondaryIcon: Icons.camera_alt_outlined,
+          onSecondaryPressed: onUploadProgressPhoto,
         );
 
       // ========================================
@@ -147,10 +154,41 @@ class AdminOrderActionBar extends StatelessWidget {
 
       case 'final_inspection':
         return _buildAction(
-          title: 'Upload Progress Photo',
-          description: 'Document the final vehicle inspection.',
-          icon: Icons.camera_alt_outlined,
-          onPressed: onUploadProgressPhoto,
+          title: 'Complete Service',
+          description:
+              'Confirm the final service results '
+              'and determine the final cost.',
+          icon: Icons.check_circle_outline_rounded,
+          onPressed: onCompleteService,
+          secondaryTitle: 'Upload Progress Photo',
+          secondaryIcon: Icons.camera_alt_outlined,
+          onSecondaryPressed: onUploadProgressPhoto,
+        );
+
+      // ========================================
+      // COMPLETED
+      // ========================================
+
+      case 'completed':
+        return _buildStatusInformation(
+          title: 'Service Completed',
+          description:
+              'The service work is complete. '
+              'Proceed with payment and vehicle handover.',
+          icon: Icons.check_circle_outline_rounded,
+          color: AppColors.success,
+        );
+
+      // ========================================
+      // HANDED OVER
+      // ========================================
+
+      case 'handed_over':
+        return _buildStatusInformation(
+          title: 'Vehicle Handed Over',
+          description: 'The service order has been finalized.',
+          icon: Icons.check_circle_outline_rounded,
+          color: AppColors.success,
         );
 
       // ========================================
@@ -187,7 +225,6 @@ class AdminOrderActionBar extends StatelessWidget {
     return _buildContainer(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-
         crossAxisAlignment: CrossAxisAlignment.stretch,
 
         children: [
@@ -257,6 +294,7 @@ class AdminOrderActionBar extends StatelessWidget {
                 Flexible(
                   child: Text(
                     isProcessing ? 'Please wait...' : title,
+
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -299,7 +337,6 @@ class AdminOrderActionBar extends StatelessWidget {
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-
                 crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: [
