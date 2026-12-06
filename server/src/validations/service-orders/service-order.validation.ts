@@ -62,7 +62,11 @@ export const completeServiceOrderSchema = z.object({
     .min(5, "Final notes must be at least 5 characters")
     .max(2000, "Final notes must not exceed 2000 characters"),
 
-  finalTotal: z.number().nonnegative("Final total must not be negative"),
+  finalTotal: z
+    .number()
+    .int("Final total must be a whole rupiah amount")
+    .positive("Final total must be greater than zero")
+    .max(9999999999, "Final total exceeds the allowed limit"),
 });
 
 // SERVICE ORDER ITEM
