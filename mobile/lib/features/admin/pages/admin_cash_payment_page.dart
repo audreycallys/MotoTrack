@@ -87,7 +87,15 @@ class _AdminCashPaymentPageState extends State<AdminCashPaymentPage> {
     });
 
     try {
-      final orders = await AdminPaymentService.getCashEligibleOrders();
+      final eligibleOrders = await AdminPaymentService.getCashEligibleOrders();
+
+      final initialOrderId = widget.initialServiceOrderId;
+
+      final orders = initialOrderId == null
+          ? eligibleOrders
+          : eligibleOrders
+                .where((order) => order.id == initialOrderId)
+                .toList();
 
       if (!mounted) return;
 

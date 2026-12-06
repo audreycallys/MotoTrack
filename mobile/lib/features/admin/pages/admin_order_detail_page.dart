@@ -14,6 +14,7 @@ import '../models/admin_service_order_model.dart';
 import '../services/admin_service_order_service.dart';
 
 import '../widgets/admin_order_action_bar.dart';
+import '../widgets/admin_order_payment_action.dart';
 
 import 'admin_inspection_page.dart';
 import 'admin_estimate_page.dart';
@@ -754,6 +755,16 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   // ========================================
+  // REFRESH AFTER PAYMENT ACTION
+  // ========================================
+
+  Future<void> _refreshAfterPaymentAction() async {
+    if (!mounted) return;
+
+    await _loadOrder();
+  }
+
+  // ========================================
   // REFRESH
   // ========================================
 
@@ -880,6 +891,14 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
         // ACTIONS BASED ON SERVICE STATUS
         bottomNavigationBar: serviceOrder == null
             ? null
+            : serviceOrder.order.status == 'completed' ||
+                  serviceOrder.order.status == 'handed_over'
+            ? AdminOrderPaymentAction(
+                key: ValueKey(serviceOrder.id),
+                serviceOrder: serviceOrder,
+                isProcessing: _isBusy,
+                onChanged: _refreshAfterPaymentAction,
+              )
             : AdminOrderActionBar(
                 serviceOrder: serviceOrder,
                 isProcessing: _isBusy,

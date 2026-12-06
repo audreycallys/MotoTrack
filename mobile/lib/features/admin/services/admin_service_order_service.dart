@@ -171,4 +171,20 @@ class AdminServiceOrderService {
       'finalTotal': finalTotal,
     });
   }
+
+  // ========================================
+  // ISSUE INVOICE
+  // ========================================
+
+  static Future<void> issueInvoice(int id) async {
+    await ApiService.post('$_endpoint/$id/invoice', <String, dynamic>{});
+  }
+
+  // ========================================
+  // HAND OVER VEHICLE
+  // ========================================
+
+  static Future<void> handOverVehicle(int id) async {
+    await ApiService.patch('$_endpoint/$id/handover', <String, dynamic>{});
+  }
 }

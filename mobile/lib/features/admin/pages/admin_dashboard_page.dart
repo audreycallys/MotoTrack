@@ -23,6 +23,7 @@ import '../widgets/admin_order_filter.dart';
 
 import 'admin_order_detail_page.dart';
 import 'admin_cash_payment_page.dart';
+import 'admin_payment_list_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final bool isActive;
@@ -49,11 +50,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   bool _isOpeningServiceForm = false;
   bool _isOpeningOrderDetail = false;
   bool _isOpeningCashPayment = false;
+  bool _isOpeningInvoices = false;
 
   String? _errorMessage;
 
   bool get _isOpeningPage =>
-      _isOpeningServiceForm || _isOpeningOrderDetail || _isOpeningCashPayment;
+      _isOpeningServiceForm ||
+      _isOpeningOrderDetail ||
+      _isOpeningCashPayment ||
+      _isOpeningInvoices;
 
   @override
   void initState() {
@@ -262,6 +267,31 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // ========================================
+  // QUICK ACTION - INVOICES
+  // ========================================
+
+  Future<void> _openInvoices() async {
+    if (_isOpeningPage) return;
+
+    _isOpeningInvoices = true;
+
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const AdminPaymentListPage(invoicesOnly: true),
+        ),
+      );
+
+      if (!mounted) return;
+
+      await _loadDashboard();
+    } finally {
+      _isOpeningInvoices = false;
+    }
+  }
+
+  // ========================================
   // BUILD PAGE
   // ========================================
 
@@ -378,7 +408,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                         onRecordCashTap: _openCashPayment,
 
-                        onInvoicesTap: () => _navigateTo(3),
+                        onInvoicesTap: _openInvoices,
                       ),
 
                       const SizedBox(height: AppConstants.sectionSpacing),
