@@ -17,6 +17,7 @@ import '../widgets/admin_order_action_bar.dart';
 
 import 'admin_inspection_page.dart';
 import 'admin_estimate_page.dart';
+import 'admin_progress_photo_page.dart';
 
 class AdminOrderDetailPage extends StatefulWidget {
   final int orderId;
@@ -36,6 +37,8 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   bool _isOpeningInspection = false;
   bool _isOpeningEstimate = false;
   bool _isConfirmingReceive = false;
+  bool _isOpeningProgressPhoto = false;
+  bool _isConfirmingServiceAction = false;
 
   String? _errorMessage;
 
@@ -50,7 +53,9 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
       _isProcessingAction ||
       _isOpeningInspection ||
       _isOpeningEstimate ||
-      _isConfirmingReceive;
+      _isConfirmingReceive ||
+      _isOpeningProgressPhoto ||
+      _isConfirmingServiceAction;
 
   @override
   void initState() {
@@ -419,6 +424,270 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   // ========================================
+  // CONFIRM SERVICE ACTION
+  // ========================================
+
+  Future<bool> _confirmServiceAction({
+    required String title,
+    required String description,
+    required String confirmLabel,
+    required IconData icon,
+    required Color color,
+  }) async {
+    if (_isBusy) return false;
+
+    setState(() {
+      _isConfirmingServiceAction = true;
+    });
+
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: AppColors.white,
+            surfaceTintColor: Colors.transparent,
+
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppConstants.modalRadius),
+            ),
+
+            icon: Icon(icon, color: color, size: 40),
+
+            title: Text(title, textAlign: TextAlign.center),
+
+            content: Text(
+              description,
+              textAlign: TextAlign.center,
+
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppConstants.fontSm,
+                height: 1.6,
+              ),
+            ),
+
+            actionsAlignment: MainAxisAlignment.center,
+
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+
+                child: const Text(
+                  'Cancel',
+
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: color,
+                  foregroundColor: AppColors.white,
+
+                  minimumSize: const Size(
+                    100,
+                    AppConstants.compactButtonHeight,
+                  ),
+                ),
+
+                child: Text(confirmLabel),
+              ),
+            ],
+          );
+        },
+      );
+
+      return mounted && confirmed == true;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isConfirmingServiceAction = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // EXECUTE SERVICE ACTION
+  // ========================================
+
+  Future<void> _executeServiceAction({
+    required Future<void> Function() action,
+    required String successMessage,
+    required String errorMessage,
+  }) async {
+    if (_isBusy || !mounted) return;
+
+    setState(() {
+      _isProcessingAction = true;
+    });
+
+    try {
+      await action();
+
+      if (!mounted) return;
+
+      _showMessage(successMessage);
+
+      await _loadOrder();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.statusCode == 401) {
+        await _handleSessionExpired();
+        return;
+      }
+
+      _handleError(error.message);
+
+      await _loadOrder();
+    } catch (error) {
+      if (!mounted) return;
+
+      debugPrint('Service action error: $error');
+
+      _handleError(errorMessage);
+
+      await _loadOrder();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingAction = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // START SERVICE
+  // ========================================
+
+  Future<void> _startService() async {
+    if (_isBusy) return;
+
+    final order = _serviceOrder?.order;
+
+    if (order == null ||
+        order.status != 'awaiting_approval' ||
+        !order.isEstimateApproved) {
+      return;
+    }
+
+    final confirmed = await _confirmServiceAction(
+      title: 'Start Service?',
+      description:
+          'The customer has approved the estimate. '
+          'Confirm that the motorcycle service '
+          'is ready to begin.',
+      confirmLabel: 'Start Service',
+      icon: Icons.play_circle_outline_rounded,
+      color: AppColors.primary,
+    );
+
+    if (!mounted || !confirmed) return;
+
+    await _executeServiceAction(
+      action: () {
+        return AdminServiceOrderService.startService(widget.orderId);
+      },
+
+      successMessage: 'Service started successfully.',
+
+      errorMessage: 'Unable to start service. Please try again.',
+    );
+  }
+
+  // ========================================
+  // CANCEL REJECTED ORDER
+  // ========================================
+
+  Future<void> _cancelRejectedOrder() async {
+    if (_isBusy) return;
+
+    final order = _serviceOrder?.order;
+
+    if (order == null ||
+        order.status != 'awaiting_approval' ||
+        !order.isEstimateRejected) {
+      return;
+    }
+
+    final confirmed = await _confirmServiceAction(
+      title: 'Cancel & Return Vehicle?',
+      description:
+          'The customer has rejected the service estimate. '
+          'Only confirm after the motorcycle has been '
+          'returned to the customer. '
+          'This action will cancel the service order.',
+      confirmLabel: 'Confirm Return',
+      icon: Icons.assignment_return_outlined,
+      color: AppColors.error,
+    );
+
+    if (!mounted || !confirmed) return;
+
+    await _executeServiceAction(
+      action: () {
+        return AdminServiceOrderService.cancelRejectedOrder(widget.orderId);
+      },
+
+      successMessage: 'Vehicle returned and service order cancelled.',
+
+      errorMessage: 'Unable to cancel service order. Please try again.',
+    );
+  }
+
+  // ========================================
+  // OPEN PROGRESS PHOTO FORM
+  // ========================================
+
+  Future<void> _openProgressPhoto() async {
+    if (_isBusy) return;
+
+    final serviceOrder = _serviceOrder;
+
+    if (serviceOrder == null) return;
+
+    final status = serviceOrder.order.status;
+
+    if (status != 'in_progress' && status != 'final_inspection') {
+      return;
+    }
+
+    setState(() {
+      _isOpeningProgressPhoto = true;
+    });
+
+    try {
+      await Navigator.push<bool>(
+        context,
+
+        MaterialPageRoute(
+          builder: (_) => AdminProgressPhotoPage(serviceOrder: serviceOrder),
+        ),
+      );
+
+      if (!mounted) return;
+
+      await _loadOrder();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOpeningProgressPhoto = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
   // REFRESH
   // ========================================
 
@@ -556,6 +825,12 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                 onUpdateInspectionPhoto: _openInspection,
 
                 onCreateEstimate: _openEstimate,
+
+                onStartService: _startService,
+
+                onUploadProgressPhoto: _openProgressPhoto,
+
+                onCancelOrder: _cancelRejectedOrder,
               ),
       ),
     );
@@ -1105,6 +1380,9 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
             'Vehicle Handed Over',
             _formatDate(order.handedOverAt),
           ),
+
+        if (order.returnedAt != null)
+          _buildInformation('Vehicle Returned', _formatDate(order.returnedAt)),
       ],
     );
   }

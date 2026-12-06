@@ -107,4 +107,40 @@ class AdminServiceOrderService {
       'items': items.map((item) => item.toJson()).toList(),
     });
   }
+
+  // ========================================
+  // START SERVICE
+  // ========================================
+
+  static Future<void> startService(int id) async {
+    await ApiService.patch('$_endpoint/$id/start', <String, dynamic>{});
+  }
+
+  // ========================================
+  // UPLOAD PROGRESS PHOTO
+  // ========================================
+
+  static Future<void> uploadProgressPhoto({
+    required int id,
+    required Uint8List photoBytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    await ApiService.postMultipart(
+      '$_endpoint/$id/progress-photo',
+      fields: {},
+      fieldName: 'photo',
+      photoBytes: photoBytes,
+      fileName: fileName,
+      mimeType: mimeType,
+    );
+  }
+
+  // ========================================
+  // CANCEL REJECTED ORDER
+  // ========================================
+
+  static Future<void> cancelRejectedOrder(int id) async {
+    await ApiService.patch('$_endpoint/$id/cancel', <String, dynamic>{});
+  }
 }

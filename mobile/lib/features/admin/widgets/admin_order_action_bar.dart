@@ -14,6 +14,9 @@ class AdminOrderActionBar extends StatelessWidget {
   final VoidCallback onInspectVehicle;
   final VoidCallback onUpdateInspectionPhoto;
   final VoidCallback onCreateEstimate;
+  final VoidCallback onStartService;
+  final VoidCallback onUploadProgressPhoto;
+  final VoidCallback onCancelOrder;
 
   const AdminOrderActionBar({
     super.key,
@@ -23,6 +26,9 @@ class AdminOrderActionBar extends StatelessWidget {
     required this.onInspectVehicle,
     required this.onUpdateInspectionPhoto,
     required this.onCreateEstimate,
+    required this.onStartService,
+    required this.onUploadProgressPhoto,
+    required this.onCancelOrder,
   });
 
   @override
@@ -30,6 +36,10 @@ class AdminOrderActionBar extends StatelessWidget {
     final order = serviceOrder.order;
 
     switch (order.status) {
+      // ========================================
+      // SUBMITTED
+      // ========================================
+
       case 'submitted':
         return _buildAction(
           title: 'Receive Vehicle',
@@ -38,6 +48,10 @@ class AdminOrderActionBar extends StatelessWidget {
           onPressed: onReceiveVehicle,
         );
 
+      // ========================================
+      // RECEIVED
+      // ========================================
+
       case 'received':
         return _buildAction(
           title: 'Inspect Vehicle',
@@ -45,6 +59,10 @@ class AdminOrderActionBar extends StatelessWidget {
           icon: Icons.fact_check_outlined,
           onPressed: onInspectVehicle,
         );
+
+      // ========================================
+      // INSPECTED
+      // ========================================
 
       case 'inspected':
         if (order.estimateStatus == 'draft') {
@@ -69,6 +87,10 @@ class AdminOrderActionBar extends StatelessWidget {
           onPressed: onUpdateInspectionPhoto,
         );
 
+      // ========================================
+      // AWAITING APPROVAL
+      // ========================================
+
       case 'awaiting_approval':
         if (order.estimateStatus == 'pending') {
           return _buildStatusInformation(
@@ -82,24 +104,66 @@ class AdminOrderActionBar extends StatelessWidget {
         }
 
         if (order.isEstimateApproved) {
-          return _buildStatusInformation(
-            title: 'Estimate Approved',
-            description: 'The customer has approved the estimate.',
-            icon: Icons.check_circle_outline_rounded,
-            color: AppColors.success,
+          return _buildAction(
+            title: 'Start Service',
+            description:
+                'The customer has approved the estimate. '
+                'Begin the service work.',
+            icon: Icons.play_arrow_rounded,
+            onPressed: onStartService,
           );
         }
 
         if (order.isEstimateRejected) {
-          return _buildStatusInformation(
-            title: 'Estimate Rejected',
-            description: 'The customer has rejected the estimate.',
-            icon: Icons.cancel_outlined,
-            color: AppColors.error,
+          return _buildAction(
+            title: 'Cancel & Return Vehicle',
+            description:
+                'The customer rejected the estimate. '
+                'Confirm the vehicle has been returned '
+                'before cancelling this order.',
+            icon: Icons.assignment_return_outlined,
+            onPressed: onCancelOrder,
+            actionColor: AppColors.error,
           );
         }
 
         return const SizedBox.shrink();
+
+      // ========================================
+      // IN PROGRESS
+      // ========================================
+
+      case 'in_progress':
+        return _buildAction(
+          title: 'Upload Progress Photo',
+          description: 'Document the ongoing motorcycle service.',
+          icon: Icons.camera_alt_outlined,
+          onPressed: onUploadProgressPhoto,
+        );
+
+      // ========================================
+      // FINAL INSPECTION
+      // ========================================
+
+      case 'final_inspection':
+        return _buildAction(
+          title: 'Upload Progress Photo',
+          description: 'Document the final vehicle inspection.',
+          icon: Icons.camera_alt_outlined,
+          onPressed: onUploadProgressPhoto,
+        );
+
+      // ========================================
+      // CANCELLED
+      // ========================================
+
+      case 'cancelled':
+        return _buildStatusInformation(
+          title: 'Service Cancelled',
+          description: 'This service order has been cancelled.',
+          icon: Icons.cancel_outlined,
+          color: AppColors.error,
+        );
 
       default:
         return const SizedBox.shrink();
@@ -115,6 +179,7 @@ class AdminOrderActionBar extends StatelessWidget {
     required String description,
     required IconData icon,
     required VoidCallback onPressed,
+    Color actionColor = AppColors.primary,
     String? secondaryTitle,
     IconData? secondaryIcon,
     VoidCallback? onSecondaryPressed,
@@ -165,6 +230,11 @@ class AdminOrderActionBar extends StatelessWidget {
           ElevatedButton(
             onPressed: isProcessing ? null : onPressed,
 
+            style: ElevatedButton.styleFrom(
+              backgroundColor: actionColor,
+              foregroundColor: AppColors.white,
+            ),
+
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
 
@@ -184,7 +254,12 @@ class AdminOrderActionBar extends StatelessWidget {
 
                 const SizedBox(width: AppConstants.spacingSm),
 
-                Flexible(child: Text(isProcessing ? 'Please wait...' : title)),
+                Flexible(
+                  child: Text(
+                    isProcessing ? 'Please wait...' : title,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ],
             ),
           ),
@@ -209,6 +284,7 @@ class AdminOrderActionBar extends StatelessWidget {
 
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.08),
+
           borderRadius: BorderRadius.circular(AppConstants.inputRadius),
         ),
 
@@ -223,11 +299,13 @@ class AdminOrderActionBar extends StatelessWidget {
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+
                 crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: [
                   Text(
                     title,
+
                     style: TextStyle(
                       color: color,
                       fontSize: AppConstants.fontSm,
@@ -239,6 +317,7 @@ class AdminOrderActionBar extends StatelessWidget {
 
                   Text(
                     description,
+
                     style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: AppConstants.fontXs,
