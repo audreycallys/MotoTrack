@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import '../../../core/network/api_service.dart';
 
 import '../models/admin_service_order_model.dart';
+import '../models/admin_estimate_item_model.dart';
 
 class AdminServiceOrderService {
   AdminServiceOrderService._();
@@ -45,5 +48,63 @@ class AdminServiceOrderService {
     return AdminServiceOrderModel.fromJson(
       Map<String, dynamic>.from(response['data'] as Map),
     );
+  }
+
+  // ========================================
+  // RECEIVE VEHICLE
+  // ========================================
+
+  static Future<void> receiveVehicle(int id) async {
+    await ApiService.patch('$_endpoint/$id/receive', <String, dynamic>{});
+  }
+
+  // ========================================
+  // INSPECT VEHICLE
+  // ========================================
+
+  static Future<void> inspectVehicle({
+    required int id,
+    required String inspectionNotes,
+  }) async {
+    await ApiService.patch('$_endpoint/$id/inspect', {
+      'inspectionNotes': inspectionNotes.trim(),
+    });
+  }
+
+  // ========================================
+  // UPLOAD INSPECTION PHOTO
+  // ========================================
+
+  static Future<String> uploadInspectionPhoto({
+    required int id,
+    required Uint8List photoBytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    final response = await ApiService.patchMultipart(
+      '$_endpoint/$id/inspection-photo',
+      fields: {},
+      fieldName: 'photo',
+      photoBytes: photoBytes,
+      fileName: fileName,
+      mimeType: mimeType,
+    );
+
+    final data = response['data'] as Map;
+
+    return data['imageUrl'] as String;
+  }
+
+  // ========================================
+  // CREATE DETAILED ESTIMATE
+  // ========================================
+
+  static Future<void> createEstimate({
+    required int id,
+    required List<AdminEstimateItemModel> items,
+  }) async {
+    await ApiService.patch('$_endpoint/$id/estimate', {
+      'items': items.map((item) => item.toJson()).toList(),
+    });
   }
 }

@@ -7,10 +7,16 @@ import '../../../core/network/api_service.dart';
 
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
+
 import '../../service_orders/widgets/service_status_badge.dart';
 
 import '../models/admin_service_order_model.dart';
 import '../services/admin_service_order_service.dart';
+
+import '../widgets/admin_order_action_bar.dart';
+
+import 'admin_inspection_page.dart';
+import 'admin_estimate_page.dart';
 
 class AdminOrderDetailPage extends StatefulWidget {
   final int orderId;
@@ -26,6 +32,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
+  bool _isProcessingAction = false;
+  bool _isOpeningInspection = false;
+  bool _isOpeningEstimate = false;
+  bool _isConfirmingReceive = false;
 
   String? _errorMessage;
 
@@ -34,6 +44,13 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     symbol: 'Rp ',
     decimalDigits: 0,
   );
+
+  bool get _isBusy =>
+      _isLoadingRequest ||
+      _isProcessingAction ||
+      _isOpeningInspection ||
+      _isOpeningEstimate ||
+      _isConfirmingReceive;
 
   @override
   void initState() {
@@ -46,7 +63,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   // ========================================
 
   Future<void> _loadOrder() async {
-    if (_isLoadingRequest) return;
+    if (_isLoadingRequest || !mounted) return;
 
     setState(() {
       _isLoadingRequest = true;
@@ -89,6 +106,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     }
   }
 
+  // ========================================
+  // ERROR HANDLING
+  // ========================================
+
   void _handleError(String message) {
     if (_serviceOrder == null) {
       setState(() {
@@ -98,8 +119,16 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
       return;
     }
 
+    _showMessage(message, isError: true);
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: AppColors.error, content: Text(message)),
+      SnackBar(
+        backgroundColor: isError ? AppColors.error : AppColors.success,
+
+        content: Text(message),
+      ),
     );
   }
 
@@ -113,6 +142,290 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
       MaterialPageRoute(builder: (_) => const LoginPage()),
       (route) => false,
     );
+  }
+
+  // ========================================
+  // RECEIVE VEHICLE CONFIRMATION
+  // ========================================
+
+  Future<void> _confirmReceiveVehicle() async {
+    if (_isBusy) return;
+
+    final serviceOrder = _serviceOrder;
+
+    if (serviceOrder == null || serviceOrder.order.status != 'submitted') {
+      return;
+    }
+
+    setState(() {
+      _isConfirmingReceive = true;
+    });
+
+    bool? confirmed;
+
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: AppColors.white,
+            surfaceTintColor: Colors.transparent,
+
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppConstants.modalRadius),
+            ),
+
+            icon: const Icon(
+              Icons.two_wheeler_rounded,
+              color: AppColors.primary,
+              size: 40,
+            ),
+
+            title: const Text('Receive Vehicle?', textAlign: TextAlign.center),
+
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+
+              children: [
+                Text(
+                  'Confirm that ${serviceOrder.vehicleName} '
+                  'has arrived at the workshop.',
+
+                  textAlign: TextAlign.center,
+
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: AppConstants.fontSm,
+                    height: 1.6,
+                  ),
+                ),
+
+                const SizedBox(height: AppConstants.spacingMd),
+
+                Container(
+                  width: double.infinity,
+
+                  padding: const EdgeInsets.all(AppConstants.spacingSmd),
+
+                  decoration: BoxDecoration(
+                    color: AppColors.softSurface,
+
+                    borderRadius: BorderRadius.circular(
+                      AppConstants.smallRadius,
+                    ),
+                  ),
+
+                  child: const Text(
+                    'The service status will change to '
+                    'Received and the vehicle will be ready '
+                    'for inspection.',
+
+                    textAlign: TextAlign.center,
+
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: AppConstants.fontXs,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            actionsAlignment: MainAxisAlignment.center,
+
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+
+                child: const Text(
+                  'Cancel',
+
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(
+                    100,
+                    AppConstants.compactButtonHeight,
+                  ),
+                ),
+
+                child: const Text('Confirm'),
+              ),
+            ],
+          );
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isConfirmingReceive = false;
+        });
+      }
+    }
+
+    if (!mounted || confirmed != true) return;
+
+    await _receiveVehicle();
+  }
+
+  // ========================================
+  // RECEIVE VEHICLE API
+  // ========================================
+
+  Future<void> _receiveVehicle() async {
+    if (_isBusy) return;
+
+    if (_serviceOrder?.order.status != 'submitted') {
+      return;
+    }
+
+    setState(() {
+      _isProcessingAction = true;
+    });
+
+    try {
+      await AdminServiceOrderService.receiveVehicle(widget.orderId);
+
+      if (!mounted) return;
+
+      _showMessage('Vehicle received successfully.');
+
+      await _loadOrder();
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.statusCode == 401) {
+        await _handleSessionExpired();
+        return;
+      }
+
+      _handleError(error.message);
+
+      if (error.statusCode == 400 || error.statusCode == 409) {
+        await _loadOrder();
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      debugPrint('Receive vehicle error: $error');
+
+      _handleError('Unable to receive vehicle. Please try again.');
+
+      await _loadOrder();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingAction = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // OPEN INSPECTION FORM
+  // ========================================
+
+  Future<void> _openInspection() async {
+    if (_isBusy) return;
+
+    final serviceOrder = _serviceOrder;
+
+    if (serviceOrder == null) return;
+
+    final status = serviceOrder.order.status;
+
+    if (status != 'received' && status != 'inspected') {
+      return;
+    }
+
+    setState(() {
+      _isOpeningInspection = true;
+    });
+
+    try {
+      await Navigator.push<bool>(
+        context,
+
+        MaterialPageRoute(
+          builder: (_) => AdminInspectionPage(serviceOrder: serviceOrder),
+        ),
+      );
+
+      if (!mounted) return;
+
+      // Refresh even if the inspection form was cancelled.
+      // A photo may have been uploaded before leaving.
+      await _loadOrder();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOpeningInspection = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // OPEN ESTIMATE FORM
+  // ========================================
+
+  Future<void> _openEstimate() async {
+    if (_isBusy) return;
+
+    final serviceOrder = _serviceOrder;
+
+    if (serviceOrder == null) return;
+
+    final order = serviceOrder.order;
+
+    if (order.status != 'inspected' || order.estimateStatus != 'draft') {
+      return;
+    }
+
+    setState(() {
+      _isOpeningEstimate = true;
+    });
+
+    try {
+      await Navigator.push<bool>(
+        context,
+
+        MaterialPageRoute(
+          builder: (_) => AdminEstimatePage(serviceOrder: serviceOrder),
+        ),
+      );
+
+      if (!mounted) return;
+
+      await _loadOrder();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOpeningEstimate = false;
+        });
+      }
+    }
+  }
+
+  // ========================================
+  // REFRESH
+  // ========================================
+
+  Future<void> _refreshOrder() async {
+    if (_isBusy) return;
+
+    await _loadOrder();
   }
 
   // ========================================
@@ -191,36 +504,66 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.dashboardBackground,
+    final serviceOrder = _serviceOrder;
 
-      appBar: AppBar(
-        title: Text('Service #${widget.orderId}'),
+    return PopScope(
+      canPop: !_isProcessingAction,
 
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _isLoadingRequest ? null : _loadOrder,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
+      child: Scaffold(
+        backgroundColor: AppColors.dashboardBackground,
 
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (_isLoadingRequest && _serviceOrder != null)
-              const LinearProgressIndicator(
-                minHeight: 2,
-                color: AppColors.primary,
-              ),
+        appBar: AppBar(
+          title: Text('Service #${widget.orderId}'),
 
-            Expanded(child: _buildBody()),
+          automaticallyImplyLeading: !_isProcessingAction,
+
+          actions: [
+            IconButton(
+              tooltip: 'Refresh',
+
+              onPressed: _isBusy ? null : _refreshOrder,
+
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           ],
         ),
+
+        body: SafeArea(
+          child: Column(
+            children: [
+              if (_isLoadingRequest && serviceOrder != null)
+                const LinearProgressIndicator(
+                  minHeight: 2,
+                  color: AppColors.primary,
+                ),
+
+              Expanded(child: _buildBody()),
+            ],
+          ),
+        ),
+
+        // ACTIONS BASED ON SERVICE STATUS
+        bottomNavigationBar: serviceOrder == null
+            ? null
+            : AdminOrderActionBar(
+                serviceOrder: serviceOrder,
+                isProcessing: _isBusy,
+
+                onReceiveVehicle: _confirmReceiveVehicle,
+
+                onInspectVehicle: _openInspection,
+
+                onUpdateInspectionPhoto: _openInspection,
+
+                onCreateEstimate: _openEstimate,
+              ),
       ),
     );
   }
+
+  // ========================================
+  // PAGE BODY
+  // ========================================
 
   Widget _buildBody() {
     if (_isLoading) {
@@ -238,7 +581,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     final order = serviceOrder.order;
 
     return RefreshIndicator(
-      onRefresh: _loadOrder,
+      onRefresh: _refreshOrder,
       color: AppColors.primary,
 
       child: SingleChildScrollView(
@@ -256,24 +599,30 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
 
               children: [
+                // ORDER SUMMARY
                 _buildOrderSummary(serviceOrder),
 
                 const SizedBox(height: AppConstants.spacingMd),
 
+                // CUSTOMER INFORMATION
                 _buildCustomerInformation(serviceOrder),
 
                 const SizedBox(height: AppConstants.spacingMd),
 
+                // VEHICLE INFORMATION
                 _buildVehicleInformation(serviceOrder),
 
                 const SizedBox(height: AppConstants.spacingMd),
 
+                // CUSTOMER COMPLAINT
                 _buildSection(
                   title: 'Customer Complaint',
                   icon: Icons.assignment_outlined,
+
                   children: [
                     Text(
                       order.complaint,
+
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: AppConstants.fontSm,
@@ -283,6 +632,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                   ],
                 ),
 
+                // INSPECTION REPORT
                 if (order.inspectionNotes != null ||
                     order.inspectionImageUrl != null) ...[
                   const SizedBox(height: AppConstants.spacingMd),
@@ -292,8 +642,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
                 const SizedBox(height: AppConstants.spacingMd),
 
+                // SERVICE ESTIMATE
                 _buildEstimate(serviceOrder),
 
+                // COMPLETION INFORMATION
                 if (order.finalNotes != null ||
                     order.finalTotal != null ||
                     order.invoiceNumber != null) ...[
@@ -304,6 +656,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
                 const SizedBox(height: AppConstants.spacingMd),
 
+                // SERVICE TIMELINE
                 _buildOrderDates(serviceOrder),
 
                 const SizedBox(height: AppConstants.spacingLg),
@@ -321,6 +674,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
   Widget _buildOrderSummary(AdminServiceOrderModel serviceOrder) {
     final order = serviceOrder.order;
+
     final statusColor = ServiceStatusBadge.getStatusColor(order);
 
     return _buildCard(
@@ -333,6 +687,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
               decoration: BoxDecoration(
                 color: AppColors.primarySoft,
+
                 borderRadius: BorderRadius.circular(AppConstants.iconRadius),
               ),
 
@@ -352,6 +707,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                 children: [
                   Text(
                     'Service #${order.id}',
+
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: AppConstants.fontXl,
@@ -363,6 +719,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
                   Text(
                     _formatDate(order.createdAt),
+
                     style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: AppConstants.fontXs,
@@ -506,6 +863,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
             Expanded(
               child: _buildInformation(
                 'Mileage',
+
                 order.mileage == null
                     ? '-'
                     : '${NumberFormat.decimalPattern('id_ID').format(order.mileage)} km',
@@ -514,6 +872,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
           ],
         ),
 
+        // ARCHIVED VEHICLE INFORMATION
         if (vehicle != null && !vehicle.isActive)
           Container(
             width: double.infinity,
@@ -542,7 +901,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   // ========================================
-  // INSPECTION
+  // INSPECTION REPORT
   // ========================================
 
   Widget _buildInspection(AdminServiceOrderModel serviceOrder) {
@@ -572,6 +931,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
               errorBuilder: (_, __, ___) {
                 return const SizedBox(
                   height: 120,
+
                   child: Center(child: Text('Unable to load inspection photo')),
                 );
               },
@@ -712,7 +1072,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   // ========================================
-  // ORDER DATES
+  // SERVICE TIMELINE
   // ========================================
 
   Widget _buildOrderDates(AdminServiceOrderModel serviceOrder) {
@@ -750,7 +1110,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   // ========================================
-  // SHARED WIDGETS
+  // SHARED CARD
   // ========================================
 
   Widget _buildCard({required List<Widget> children}) {
@@ -769,10 +1129,15 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+
         children: children,
       ),
     );
   }
+
+  // ========================================
+  // SHARED SECTION
+  // ========================================
 
   Widget _buildSection({
     required String title,
@@ -812,6 +1177,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     );
   }
 
+  // ========================================
+  // INFORMATION ROW
+  // ========================================
+
   Widget _buildInformation(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppConstants.spacingSmd),
@@ -846,6 +1215,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     );
   }
 
+  // ========================================
+  // TOTAL ROW
+  // ========================================
+
   Widget _buildTotalRow(String label, String value) {
     return Row(
       children: [
@@ -876,6 +1249,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
       ],
     );
   }
+
+  // ========================================
+  // ERROR STATE
+  // ========================================
 
   Widget _buildErrorState() {
     return Center(
@@ -910,6 +1287,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
             Text(
               _errorMessage ?? 'Please try again.',
+
               textAlign: TextAlign.center,
 
               style: const TextStyle(
@@ -921,8 +1299,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
             const SizedBox(height: AppConstants.spacingLg),
 
             ElevatedButton.icon(
-              onPressed: _loadOrder,
+              onPressed: _isBusy ? null : _refreshOrder,
+
               icon: const Icon(Icons.refresh_rounded),
+
               label: const Text('Try Again'),
             ),
           ],
