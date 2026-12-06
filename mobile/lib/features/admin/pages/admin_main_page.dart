@@ -11,6 +11,7 @@ import '../widgets/admin_order_filter.dart';
 
 import 'admin_dashboard_page.dart';
 import 'admin_order_list_page.dart';
+import 'admin_payment_list_page.dart';
 
 class AdminMainPage extends StatefulWidget {
   const AdminMainPage({super.key});
@@ -77,13 +78,7 @@ class _AdminMainPageState extends State<AdminMainPage> {
           AdminServiceListPage(isActive: _currentIndex == 2),
 
           // PAYMENTS
-          const AdminPlaceholderPage(
-            eyebrow: 'WORKSHOP FINANCE',
-            title: 'Payments',
-            subtitle: 'Manage payments and service invoices.',
-            icon: Icons.account_balance_wallet_outlined,
-            message: 'Payment Management',
-          ),
+          AdminPaymentListPage(isActive: _currentIndex == 3),
 
           // PROFILE
           ProfilePage(isActive: _currentIndex == 4),

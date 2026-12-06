@@ -22,6 +22,7 @@ import '../widgets/admin_incoming_request_card.dart';
 import '../widgets/admin_order_filter.dart';
 
 import 'admin_order_detail_page.dart';
+import 'admin_cash_payment_page.dart';
 
 class AdminDashboardPage extends StatefulWidget {
   final bool isActive;
@@ -44,10 +45,15 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
   bool _isLoading = true;
   bool _isLoadingRequest = false;
+
   bool _isOpeningServiceForm = false;
   bool _isOpeningOrderDetail = false;
+  bool _isOpeningCashPayment = false;
 
   String? _errorMessage;
+
+  bool get _isOpeningPage =>
+      _isOpeningServiceForm || _isOpeningOrderDetail || _isOpeningCashPayment;
 
   @override
   void initState() {
@@ -72,7 +78,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // ========================================
 
   Future<void> _loadDashboard() async {
-    if (_isLoadingRequest) return;
+    if (_isLoadingRequest || !mounted) return;
 
     setState(() {
       _isLoadingRequest = true;
@@ -146,7 +152,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
     Navigator.pushAndRemoveUntil(
       context,
+
       MaterialPageRoute(builder: (_) => const LoginPage()),
+
       (route) => false,
     );
   }
@@ -156,6 +164,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // ========================================
 
   void _navigateTo(int index) {
+    if (_isOpeningPage) return;
+
     widget.onNavigate?.call(index);
   }
 
@@ -164,6 +174,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // ========================================
 
   void _openFilteredOrders(AdminOrderFilterType filter) {
+    if (_isOpeningPage) return;
+
     if (widget.onOpenOrders != null) {
       widget.onOpenOrders!(filter);
     } else {
@@ -176,15 +188,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // ========================================
 
   Future<void> _openOrderDetail(AdminServiceOrderModel item) async {
-    if (_isOpeningOrderDetail || _isOpeningServiceForm) {
-      return;
-    }
+    if (_isOpeningPage) return;
 
     _isOpeningOrderDetail = true;
 
     try {
       await Navigator.push(
         context,
+
         MaterialPageRoute(
           builder: (_) => AdminOrderDetailPage(orderId: item.id),
         ),
@@ -203,15 +214,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   // ========================================
 
   Future<void> _openAddService() async {
-    if (_isOpeningServiceForm || _isOpeningOrderDetail) {
-      return;
-    }
+    if (_isOpeningPage) return;
 
     _isOpeningServiceForm = true;
 
     try {
       final result = await Navigator.push<bool>(
         context,
+
         MaterialPageRoute(builder: (_) => const ServiceFormPage()),
       );
 
@@ -226,6 +236,32 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   }
 
   // ========================================
+  // QUICK ACTION - RECORD CASH PAYMENT
+  // ========================================
+
+  Future<void> _openCashPayment() async {
+    if (_isOpeningPage) return;
+
+    _isOpeningCashPayment = true;
+
+    try {
+      await Navigator.push<bool>(
+        context,
+
+        MaterialPageRoute(builder: (_) => const AdminCashPaymentPage()),
+      );
+
+      if (!mounted) return;
+
+      // Refresh dashboard after returning from
+      // the cash payment page.
+      await _loadDashboard();
+    } finally {
+      _isOpeningCashPayment = false;
+    }
+  }
+
+  // ========================================
   // BUILD PAGE
   // ========================================
 
@@ -233,6 +269,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.dashboardBackground,
+
       body: _buildBody(),
     );
   }
@@ -256,6 +293,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
     return RefreshIndicator(
       color: AppColors.primary,
+
       onRefresh: _loadDashboard,
 
       child: SingleChildScrollView(
@@ -271,7 +309,9 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
 
               children: [
+                // ========================================
                 // HEADER & REVENUE
+                // ========================================
                 AdminHomeHeader(
                   profile: dashboard.profile,
 
@@ -279,12 +319,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                   child: AdminRevenueCard(
                     todayRevenue: dashboard.todayRevenue,
+
                     activeOrders: dashboard.activeOrders,
+
                     completedToday: dashboard.completedToday,
                   ),
                 ),
 
+                // ========================================
                 // DASHBOARD CONTENT
+                // ========================================
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppConstants.screenPadding,
@@ -332,7 +376,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
 
                         onAddServiceTap: _openAddService,
 
-                        onRecordCashTap: () => _navigateTo(3),
+                        onRecordCashTap: _openCashPayment,
 
                         onInvoicesTap: () => _navigateTo(3),
                       ),
@@ -445,6 +489,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       ),
 
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+
         children: [
           Container(
             width: 56,
