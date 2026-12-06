@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_service.dart';
+import '../../../core/utils/currency_formatter.dart';
 
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
@@ -19,13 +19,18 @@ import '../pages/admin_cash_payment_page.dart';
 class AdminOrderPaymentAction extends StatefulWidget {
   final AdminServiceOrderModel serviceOrder;
   final Future<void> Function() onChanged;
+  final ValueChanged<bool> onProcessingChanged;
+
   final bool isProcessing;
+  final bool isOrderVerified;
 
   const AdminOrderPaymentAction({
     super.key,
     required this.serviceOrder,
     required this.onChanged,
+    required this.onProcessingChanged,
     this.isProcessing = false,
+    this.isOrderVerified = true,
   });
 
   @override
@@ -41,21 +46,18 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
   bool _isProcessingAction = false;
   bool _isOpeningCashPayment = false;
   bool _isConfirming = false;
+  bool _isRefreshingInformation = false;
+  bool _needsPaymentRefresh = false;
 
   String? _errorMessage;
-
-  final _currency = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   bool get _isBusy =>
       widget.isProcessing ||
       _isLoadingRequest ||
       _isProcessingAction ||
       _isOpeningCashPayment ||
-      _isConfirming;
+      _isConfirming ||
+      _isRefreshingInformation;
 
   AdminPaymentModel? get _paidPayment {
     for (final payment in _payments) {
@@ -117,7 +119,11 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
     super.didUpdateWidget(oldWidget);
 
     if (oldWidget.serviceOrder != widget.serviceOrder) {
-      _loadPayments();
+      if (_isLoadingRequest) {
+        _needsPaymentRefresh = true;
+      } else {
+        _loadPayments();
+      }
     }
   }
 
@@ -126,7 +132,12 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
   // ========================================
 
   Future<void> _loadPayments() async {
-    if (_isLoadingRequest || !mounted) return;
+    if (!mounted) return;
+
+    if (_isLoadingRequest) {
+      _needsPaymentRefresh = true;
+      return;
+    }
 
     setState(() {
       _isLoadingRequest = true;
@@ -135,15 +146,19 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
     });
 
     try {
-      final payments = await AdminPaymentService.getOrderPayments(
-        widget.serviceOrder.id,
-      );
+      do {
+        _needsPaymentRefresh = false;
 
-      if (!mounted) return;
+        final payments = await AdminPaymentService.getOrderPayments(
+          widget.serviceOrder.id,
+        );
 
-      setState(() {
-        _payments = payments;
-      });
+        if (!mounted) return;
+
+        setState(() {
+          _payments = payments;
+        });
+      } while (_needsPaymentRefresh && mounted);
     } on ApiException catch (error) {
       if (!mounted) return;
 
@@ -168,6 +183,7 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
         setState(() {
           _isLoading = false;
           _isLoadingRequest = false;
+          _needsPaymentRefresh = false;
         });
       }
     }
@@ -362,11 +378,18 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
     required Future<void> Function() action,
     required String successMessage,
   }) async {
-    if (_isBusy || !mounted) return;
+    if (_isBusy ||
+        !mounted ||
+        !widget.isOrderVerified ||
+        _errorMessage != null) {
+      return;
+    }
 
     setState(() {
       _isProcessingAction = true;
     });
+
+    widget.onProcessingChanged(true);
 
     try {
       await action();
@@ -416,6 +439,8 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
         setState(() {
           _isProcessingAction = false;
         });
+
+        widget.onProcessingChanged(false);
       }
     }
   }
@@ -450,13 +475,25 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
   // ========================================
 
   Future<void> _refreshInformation() async {
-    if (_isBusy) return;
+    if (_isBusy || !mounted) return;
 
-    await widget.onChanged();
+    setState(() {
+      _isRefreshingInformation = true;
+    });
 
-    if (!mounted) return;
+    try {
+      await widget.onChanged();
 
-    await _loadPayments();
+      if (!mounted) return;
+
+      await _loadPayments();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRefreshingInformation = false;
+        });
+      }
+    }
   }
 
   // ========================================
@@ -506,6 +543,31 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
         description: 'This service order has been finalized.',
         icon: Icons.check_circle_outline_rounded,
         color: AppColors.success,
+      );
+    }
+
+    if (!widget.isOrderVerified && !widget.isProcessing) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildInformation(
+            title: 'Order Verification Required',
+            description:
+                'Refresh the service order before '
+                'continuing with payment or handover.',
+            icon: Icons.warning_amber_rounded,
+            color: AppColors.warning,
+          ),
+
+          const SizedBox(height: AppConstants.spacingSm),
+
+          OutlinedButton.icon(
+            onPressed: _isBusy ? null : _refreshInformation,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Refresh Order'),
+          ),
+        ],
       );
     }
 
@@ -711,7 +773,9 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
                   ),
                   const SizedBox(height: AppConstants.spacingXs),
                   Text(
-                    _currency.format(widget.serviceOrder.order.finalTotal),
+                    CurrencyFormatter.format(
+                      widget.serviceOrder.order.finalTotal,
+                    ),
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: AppConstants.fontXl,
@@ -752,7 +816,9 @@ class _AdminOrderPaymentActionState extends State<AdminOrderPaymentAction> {
         ),
         const SizedBox(height: AppConstants.spacingSmd),
         ElevatedButton(
-          onPressed: _isBusy ? null : onPressed,
+          onPressed: _isBusy || !widget.isOrderVerified || _errorMessage != null
+              ? null
+              : onPressed,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

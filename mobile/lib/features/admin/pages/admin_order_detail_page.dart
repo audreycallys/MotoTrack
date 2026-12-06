@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_service.dart';
+import '../../../core/utils/currency_formatter.dart';
 
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
@@ -42,14 +43,10 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   bool _isOpeningProgressPhoto = false;
   bool _isConfirmingServiceAction = false;
   bool _isOpeningCompletion = false;
+  bool _isProcessingPayment = false;
+  bool _isOrderVerified = false;
 
   String? _errorMessage;
-
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   bool get _isBusy =>
       _isLoadingRequest ||
@@ -59,7 +56,8 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
       _isConfirmingReceive ||
       _isOpeningProgressPhoto ||
       _isConfirmingServiceAction ||
-      _isOpeningCompletion;
+      _isOpeningCompletion ||
+      _isProcessingPayment;
 
   @override
   void initState() {
@@ -77,6 +75,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     setState(() {
       _isLoadingRequest = true;
       _isLoading = _serviceOrder == null;
+      _isOrderVerified = false;
       _errorMessage = null;
     });
 
@@ -89,6 +88,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
       setState(() {
         _serviceOrder = serviceOrder;
+        _isOrderVerified = true;
       });
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -755,6 +755,20 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   // ========================================
+  // PAYMENT PROCESSING STATE
+  // ========================================
+
+  void _onPaymentProcessingChanged(bool isProcessing) {
+    if (!mounted || _isProcessingPayment == isProcessing) {
+      return;
+    }
+
+    setState(() {
+      _isProcessingPayment = isProcessing;
+    });
+  }
+
+  // ========================================
   // REFRESH AFTER PAYMENT ACTION
   // ========================================
 
@@ -787,9 +801,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
   }
 
   String _formatMoney(double? amount) {
-    if (amount == null) return '-';
-
-    return _currencyFormat.format(amount);
+    return CurrencyFormatter.format(amount);
   }
 
   String _displayText(String? value) {
@@ -853,7 +865,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
     final serviceOrder = _serviceOrder;
 
     return PopScope(
-      canPop: !_isProcessingAction,
+      canPop: !_isProcessingAction && !_isProcessingPayment,
 
       child: Scaffold(
         backgroundColor: AppColors.dashboardBackground,
@@ -861,7 +873,8 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
         appBar: AppBar(
           title: Text('Service #${widget.orderId}'),
 
-          automaticallyImplyLeading: !_isProcessingAction,
+          automaticallyImplyLeading:
+              !_isProcessingAction && !_isProcessingPayment,
 
           actions: [
             IconButton(
@@ -896,12 +909,21 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
             ? AdminOrderPaymentAction(
                 key: ValueKey(serviceOrder.id),
                 serviceOrder: serviceOrder,
-                isProcessing: _isBusy,
+
+                isProcessing:
+                    _isLoadingRequest ||
+                    _isProcessingAction ||
+                    _isOpeningCompletion,
+
+                isOrderVerified: _isOrderVerified,
+
                 onChanged: _refreshAfterPaymentAction,
+
+                onProcessingChanged: _onPaymentProcessingChanged,
               )
             : AdminOrderActionBar(
                 serviceOrder: serviceOrder,
-                isProcessing: _isBusy,
+                isProcessing: _isBusy || !_isOrderVerified,
 
                 onReceiveVehicle: _confirmReceiveVehicle,
 
@@ -1366,7 +1388,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
 
                           Text(
                             '${item.quantity} × '
-                            '${_currencyFormat.format(item.unitPrice)}',
+                            '${CurrencyFormatter.format(item.unitPrice)}',
 
                             style: const TextStyle(
                               color: AppColors.textSecondary,
@@ -1380,7 +1402,7 @@ class _AdminOrderDetailPageState extends State<AdminOrderDetailPage> {
                     const SizedBox(width: AppConstants.spacingSm),
 
                     Text(
-                      _currencyFormat.format(item.subtotal),
+                      CurrencyFormatter.format(item.subtotal),
 
                       style: const TextStyle(
                         color: AppColors.textPrimary,
