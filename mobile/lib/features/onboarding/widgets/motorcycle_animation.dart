@@ -15,7 +15,25 @@ class MotorcycleAnimation extends StatelessWidget {
         fit: BoxFit.contain,
         repeat: true,
         animate: true,
-        frameRate: FrameRate.max,
+        frameRate: FrameRate.composition,
+
+        onLoaded: (composition) {
+          debugPrint(
+            'Motorcycle animation loaded: '
+            '${composition.duration}',
+          );
+        },
+
+        errorBuilder: (context, error, stackTrace) {
+          debugPrint('Motorcycle animation error: $error');
+
+          return Image.asset(
+            'assets/images/motorcycle.png',
+            width: double.infinity,
+            height: 290,
+            fit: BoxFit.contain,
+          );
+        },
       ),
     );
   }
