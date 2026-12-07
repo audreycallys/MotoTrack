@@ -1,0 +1,29 @@
+import 'package:flutter/material.dart';
+
+import '../../features/admin/pages/admin_main_page.dart';
+import '../../features/customer/pages/customer_main_page.dart';
+
+class AuthNavigation {
+  static Widget pageForRole(String role) {
+    switch (role) {
+      case 'admin':
+        return const AdminMainPage();
+
+      case 'customer':
+        return const CustomerMainPage();
+
+      default:
+        throw Exception('Invalid user role');
+    }
+  }
+
+  static void navigateByRole(BuildContext context, String role) {
+    final page = pageForRole(role);
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => page),
+      (route) => false,
+    );
+  }
+}
