@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_service.dart';
+
+import 'package:intl/intl.dart';
+import '../../../core/utils/currency_formatter.dart';
 
 import '../../auth/pages/login_page.dart';
 import '../../auth/services/auth_service.dart';
@@ -40,12 +42,6 @@ class _PaymentSectionState extends State<PaymentSection>
   String? _errorMessage;
 
   String _selectedMethod = 'xendit';
-
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   // ========================================
   // PAYMENT GETTERS
@@ -270,7 +266,7 @@ class _PaymentSectionState extends State<PaymentSection>
           content: Text(
             'Continue to Xendit to complete your '
             'payment of '
-            '${_currencyFormat.format(widget.order.finalTotal)}?',
+            '${CurrencyFormatter.format(widget.order.finalTotal)}?',
             textAlign: TextAlign.center,
           ),
 
@@ -456,7 +452,7 @@ class _PaymentSectionState extends State<PaymentSection>
 
           content: Text(
             'Please pay '
-            '${_currencyFormat.format(widget.order.finalTotal)} '
+            '${CurrencyFormatter.format(widget.order.finalTotal)} '
             'directly at the workshop. '
             'Your payment will be confirmed '
             'by the workshop administrator.',
@@ -729,7 +725,7 @@ class _PaymentSectionState extends State<PaymentSection>
           const SizedBox(height: AppConstants.spacingSm),
 
           Text(
-            amount == null ? 'Not available' : _currencyFormat.format(amount),
+            amount == null ? 'Not available' : CurrencyFormatter.format(amount),
 
             style: TextStyle(
               color: color,

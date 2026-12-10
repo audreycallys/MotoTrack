@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 
@@ -20,12 +20,6 @@ class MasterServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currencyFormat = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    );
-
     return Container(
       padding: const EdgeInsets.all(AppConstants.cardPadding),
 
@@ -131,7 +125,7 @@ class MasterServiceCard extends StatelessWidget {
           const SizedBox(height: AppConstants.spacingXs),
 
           Text(
-            currencyFormat.format(service.basePrice),
+            CurrencyFormatter.format(service.basePrice),
 
             style: const TextStyle(
               color: AppColors.primary,

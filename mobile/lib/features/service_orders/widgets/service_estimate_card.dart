@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -66,14 +67,6 @@ class ServiceEstimateCard extends StatelessWidget {
     }
 
     return 'Current service estimate information.';
-  }
-
-  String _currency(double value) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    ).format(value);
   }
 
   String _date(DateTime value) {
@@ -327,7 +320,7 @@ class ServiceEstimateCard extends StatelessWidget {
 
               Text(
                 '${item.quantity} × '
-                '${_currency(item.unitPrice)}',
+                '${CurrencyFormatter.format(item.unitPrice)}',
                 style: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: AppConstants.fontXs,
@@ -342,7 +335,7 @@ class ServiceEstimateCard extends StatelessWidget {
         Flexible(
           flex: 4,
           child: Text(
-            _currency(item.subtotal),
+            CurrencyFormatter.format(item.subtotal),
             textAlign: TextAlign.end,
             style: const TextStyle(
               color: AppColors.textPrimary,
@@ -383,7 +376,7 @@ class ServiceEstimateCard extends StatelessWidget {
           Text(
             order.estimatedTotal == null
                 ? 'Not available'
-                : _currency(order.estimatedTotal!),
+                : CurrencyFormatter.format(order.estimatedTotal!),
             style: const TextStyle(
               color: AppColors.primary,
               fontSize: 26,
@@ -476,7 +469,7 @@ class ServiceEstimateCard extends StatelessWidget {
 
           Flexible(
             child: Text(
-              _currency(order.finalTotal!),
+              CurrencyFormatter.format(order.finalTotal!),
               textAlign: TextAlign.end,
               style: const TextStyle(
                 color: AppColors.success,

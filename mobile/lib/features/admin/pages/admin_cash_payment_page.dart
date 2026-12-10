@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -32,12 +33,6 @@ class _AdminCashPaymentPageState extends State<AdminCashPaymentPage> {
 
   String? _errorMessage;
   String _searchQuery = '';
-
-  final _currency = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   bool get _isBusy => _isLoadingRequest || _isSaving || _isConfirming;
 
@@ -191,7 +186,7 @@ class _AdminCashPaymentPageState extends State<AdminCashPaymentPage> {
                 ),
                 const SizedBox(height: AppConstants.spacingLg),
                 Text(
-                  _currency.format(amount),
+                  CurrencyFormatter.format(amount),
                   style: const TextStyle(
                     color: AppColors.primary,
                     fontSize: AppConstants.fontGreeting,
@@ -553,7 +548,7 @@ class _AdminCashPaymentPageState extends State<AdminCashPaymentPage> {
                     ),
                     const SizedBox(height: AppConstants.spacingSm),
                     Text(
-                      _currency.format(serviceOrder.order.finalTotal),
+                      CurrencyFormatter.format(serviceOrder.order.finalTotal),
                       style: const TextStyle(
                         color: AppColors.primary,
                         fontSize: AppConstants.fontMd,
@@ -589,7 +584,7 @@ class _AdminCashPaymentPageState extends State<AdminCashPaymentPage> {
           ),
           const SizedBox(height: AppConstants.spacingXs),
           Text(
-            _currency.format(order.order.finalTotal),
+            CurrencyFormatter.format(order.order.finalTotal),
             style: const TextStyle(
               color: AppColors.white,
               fontSize: AppConstants.fontGreeting,

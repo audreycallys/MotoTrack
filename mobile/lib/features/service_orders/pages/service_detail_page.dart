@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -44,12 +45,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
   String? _errorMessage;
   String? _updatesError;
-
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   @override
   void initState() {
@@ -237,7 +232,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             approved
                 ? 'Do you agree with the estimated '
                       'service cost of '
-                      '${_currencyFormat.format(order.estimatedTotal)}? '
+                      '${CurrencyFormatter.format(order.estimatedTotal)}? '
                       'The workshop can proceed after '
                       'your approval.'
                 : 'Are you sure you want to reject '

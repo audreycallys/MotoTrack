@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -27,12 +27,6 @@ class AdminEstimateTotalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currency = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 2,
-    );
-
     return Container(
       width: double.infinity,
 
@@ -60,12 +54,12 @@ class AdminEstimateTotalCard extends StatelessWidget {
 
           _buildRow(
             'Services Subtotal',
-            currency.format(_servicesSubtotal / 100),
+            CurrencyFormatter.format(_servicesSubtotal / 100),
           ),
 
           const SizedBox(height: AppConstants.spacingSmd),
 
-          _buildRow('Parts Subtotal', currency.format(_partsSubtotal / 100)),
+          _buildRow('Parts Subtotal', CurrencyFormatter.format(_partsSubtotal / 100)),
 
           const SizedBox(height: AppConstants.spacingMd),
 
@@ -84,7 +78,7 @@ class AdminEstimateTotalCard extends StatelessWidget {
           const SizedBox(height: AppConstants.spacingXs),
 
           Text(
-            currency.format(_total / 100),
+            CurrencyFormatter.format(_total / 100),
             style: const TextStyle(
               color: AppColors.white,
               fontSize: AppConstants.fontGreeting,

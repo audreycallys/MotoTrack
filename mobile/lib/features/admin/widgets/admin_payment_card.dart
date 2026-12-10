@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/currency_formatter.dart';
 
 import '../models/admin_payment_model.dart';
 
@@ -51,14 +52,6 @@ class AdminPaymentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final statusColor = getStatusColor(payment);
-
-    final currency = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: payment.amount == payment.amount.truncateToDouble()
-          ? 0
-          : 2,
-    );
 
     final paymentDate = payment.paidAt ?? payment.createdAt;
 
@@ -258,7 +251,7 @@ class AdminPaymentCard extends StatelessWidget {
                         const SizedBox(height: AppConstants.spacingXs),
 
                         Text(
-                          currency.format(payment.amount),
+                          CurrencyFormatter.format(payment.amount),
 
                           style: const TextStyle(
                             color: AppColors.textPrimary,

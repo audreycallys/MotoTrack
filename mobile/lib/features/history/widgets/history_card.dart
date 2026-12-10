@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -38,14 +39,6 @@ class HistoryCard extends StatelessWidget {
 
   DateTime get _historyDate =>
       order.handedOverAt ?? order.completedAt ?? order.createdAt;
-
-  String _currency(double amount) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    ).format(amount);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +246,7 @@ class HistoryCard extends StatelessWidget {
               Text(
                 order.finalTotal == null
                     ? 'Not available'
-                    : _currency(order.finalTotal!),
+                    : CurrencyFormatter.format(order.finalTotal!),
                 style: const TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: AppConstants.fontLg,

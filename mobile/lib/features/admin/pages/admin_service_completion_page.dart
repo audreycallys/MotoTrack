@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -42,12 +43,6 @@ class _AdminServiceCompletionPageState
   bool _isConfirming = false;
 
   static const double _maxAmount = 9999999999;
-
-  final _currency = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 2,
-  );
 
   bool get _isCompletion => widget.mode == AdminCompletionMode.completion;
 
@@ -216,7 +211,7 @@ class _AdminServiceCompletionPageState
                   const SizedBox(height: AppConstants.spacingLg),
 
                   Text(
-                    _currency.format(_finalTotal!),
+                    CurrencyFormatter.format(_finalTotal!),
 
                     textAlign: TextAlign.center,
 
@@ -253,12 +248,12 @@ class _AdminServiceCompletionPageState
                       child: Text(
                         difference > 0
                             ? 'The final cost is '
-                                  '${_currency.format(difference / 100)} '
+                                  '${CurrencyFormatter.format(difference / 100)} '
                                   'higher than the approved estimate. '
                                   'Make sure the customer has agreed '
                                   'to the additional cost.'
                             : 'The final cost is '
-                                  '${_currency.format(difference.abs() / 100)} '
+                                  '${CurrencyFormatter.format(difference.abs() / 100)} '
                                   'lower than the approved estimate.',
 
                         textAlign: TextAlign.center,
@@ -681,7 +676,9 @@ class _AdminServiceCompletionPageState
         const SizedBox(height: AppConstants.spacingXs),
 
         Text(
-          estimate == null ? 'Not available' : _currency.format(estimate),
+          estimate == null
+              ? 'Not available'
+              : CurrencyFormatter.format(estimate),
 
           style: const TextStyle(
             color: AppColors.textPrimary,
@@ -767,13 +764,13 @@ class _AdminServiceCompletionPageState
         messageColor = const Color(0xFF86EFAC);
       } else if (difference > 0) {
         message =
-            '+ ${_currency.format(difference / 100)} '
+            '+ ${CurrencyFormatter.format(difference / 100)} '
             'from approved estimate';
 
         messageColor = const Color(0xFFFCD34D);
       } else {
         message =
-            '- ${_currency.format(difference.abs() / 100)} '
+            '- ${CurrencyFormatter.format(difference.abs() / 100)} '
             'from approved estimate';
 
         messageColor = const Color(0xFF86EFAC);
@@ -808,7 +805,7 @@ class _AdminServiceCompletionPageState
           const SizedBox(height: AppConstants.spacingXs),
 
           Text(
-            validAmount ? _currency.format(amount) : '-',
+            validAmount ? CurrencyFormatter.format(amount) : '-',
 
             style: const TextStyle(
               color: AppColors.white,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -25,12 +26,6 @@ class AdminOrderCard extends StatelessWidget {
     final date = order.createdAt.toUtc().add(const Duration(hours: 7));
 
     final formattedDate = DateFormat('dd MMM yyyy').format(date);
-
-    final currencyFormat = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    );
 
     final total = order.finalTotal ?? order.estimatedTotal;
 
@@ -188,7 +183,7 @@ class AdminOrderCard extends StatelessWidget {
 
                     Flexible(
                       child: Text(
-                        currencyFormat.format(total),
+                        CurrencyFormatter.format(total),
                         textAlign: TextAlign.right,
 
                         style: const TextStyle(

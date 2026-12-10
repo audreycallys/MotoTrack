@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 
@@ -25,11 +26,7 @@ class InvoiceCard extends StatelessWidget {
 
     final formattedTotal = total == null
         ? 'Not available'
-        : NumberFormat.currency(
-            locale: 'id_ID',
-            symbol: 'Rp ',
-            decimalDigits: 0,
-          ).format(total);
+        : CurrencyFormatter.format(total);
 
     final issuedAt = order.invoiceIssuedAt;
 

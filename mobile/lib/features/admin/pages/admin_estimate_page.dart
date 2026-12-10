@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -43,12 +43,6 @@ class _AdminEstimatePageState extends State<AdminEstimatePage> {
   String? _catalogError;
 
   static const int _maxAmountCents = 999999999999;
-
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 2,
-  );
 
   bool get _isBusy => _isSaving || _isOpeningDialog;
 
@@ -367,7 +361,7 @@ class _AdminEstimatePageState extends State<AdminEstimatePage> {
                 const SizedBox(height: AppConstants.spacingLg),
 
                 Text(
-                  _currencyFormat.format(_totalCents / 100),
+                  CurrencyFormatter.format(_totalCents / 100),
 
                   textAlign: TextAlign.center,
 
@@ -1043,12 +1037,6 @@ class _ServiceSelectionSheet extends StatefulWidget {
 class _ServiceSelectionSheetState extends State<_ServiceSelectionSheet> {
   String _searchQuery = '';
 
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 2,
-  );
-
   @override
   Widget build(BuildContext context) {
     final query = _searchQuery.trim().toLowerCase();
@@ -1190,7 +1178,7 @@ class _ServiceSelectionSheetState extends State<_ServiceSelectionSheet> {
 
                                   subtitle: Text(
                                     '${service.code}\n'
-                                    '${_currencyFormat.format(service.basePrice)}',
+                                    '${CurrencyFormatter.format(service.basePrice)}',
 
                                     style: const TextStyle(
                                       color: AppColors.textSecondary,
@@ -1244,12 +1232,6 @@ class _EstimateItemDialogState extends State<_EstimateItemDialog> {
   late final TextEditingController _priceController;
 
   static const int _maxAmountCents = 999999999999;
-
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 2,
-  );
 
   @override
   void initState() {
@@ -1505,7 +1487,7 @@ class _EstimateItemDialogState extends State<_EstimateItemDialog> {
                       Text(
                         subtotalCents == null
                             ? '-'
-                            : _currencyFormat.format(subtotalCents / 100),
+                            : CurrencyFormatter.format(subtotalCents / 100),
 
                         style: const TextStyle(
                           color: AppColors.primary,

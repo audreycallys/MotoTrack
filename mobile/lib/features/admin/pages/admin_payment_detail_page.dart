@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/utils/currency_formatter.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
@@ -28,12 +29,6 @@ class _AdminPaymentDetailPageState extends State<AdminPaymentDetailPage> {
 
   bool _isLoading = false;
   bool _isOpeningOrder = false;
-
-  final _currency = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   @override
   void initState() {
@@ -372,7 +367,7 @@ class _AdminPaymentDetailPageState extends State<AdminPaymentDetailPage> {
           ),
           const SizedBox(height: AppConstants.spacingXs),
           Text(
-            _currency.format(_payment.amount),
+            CurrencyFormatter.format(_payment.amount),
             style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: AppConstants.fontGreeting,

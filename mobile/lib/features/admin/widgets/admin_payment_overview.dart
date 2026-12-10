@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/currency_formatter.dart';
 
 import '../models/admin_payment_model.dart';
 
@@ -24,12 +24,6 @@ class AdminPaymentOverview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currency = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    );
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppConstants.cardPadding),
@@ -68,7 +62,7 @@ class AdminPaymentOverview extends StatelessWidget {
           ),
           const SizedBox(height: AppConstants.spacingSm),
           Text(
-            currency.format(_totalRevenue),
+            CurrencyFormatter.format(_totalRevenue),
             style: const TextStyle(
               color: AppColors.white,
               fontSize: AppConstants.fontGreeting,
